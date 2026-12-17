@@ -4,13 +4,13 @@ import { createApp } from '../src/app.js';
 import { openDb } from '../src/db.js';
 import { seedAccounts } from '../src/seed.js';
 
-const C1 = 'contractor@test.local';
-const C2 = 'contractor2@test.local';
-const ADJ = 'adjuster@test.local';
+const C1 = 'contractor1';
+const C2 = 'contractor2';
+const ADJ = 'adjuster';
 const PASSWORDS = {
-  [C1]: 'Contractor!2026',
-  [C2]: 'Contractor!2026',
-  [ADJ]: 'Adjuster!2026',
+  [C1]: '1234',
+  [C2]: '1234',
+  [ADJ]: '1234',
 };
 
 const sample = () => ({

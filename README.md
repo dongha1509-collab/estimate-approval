@@ -35,9 +35,9 @@ JWT_SECRET=your-secret-value npm start
 
 | 역할 | 이메일 | 비밀번호 |
 |---|---|---|
-| 시공사 A | contractor@test.local | Contractor!2026 |
-| 시공사 B | contractor2@test.local | Contractor!2026 |
-| 보험사 담당자 | adjuster@test.local | Adjuster!2026 |
+| 시공사 A | contractor1 | 1234 |
+| 시공사 B | contractor2 | 1234 |
+| 보험사 담당자 | adjuster | 1234 |
 
 ## 5. 테스트
 

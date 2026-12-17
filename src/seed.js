@@ -2,9 +2,9 @@ import bcrypt from 'bcryptjs';
 
 // 시연·채점용 테스트 계정 (가상 데이터)
 export const DEMO_ACCOUNTS = [
-  { name: '시공사 A', email: 'contractor@test.local', password: 'Contractor!2026', role: 'CONTRACTOR' },
-  { name: '시공사 B', email: 'contractor2@test.local', password: 'Contractor!2026', role: 'CONTRACTOR' },
-  { name: '보험사 담당자', email: 'adjuster@test.local', password: 'Adjuster!2026', role: 'ADJUSTER' },
+  { name: '시공사 A', email: 'contractor1', password: '1234', role: 'CONTRACTOR' },
+  { name: '시공사 B', email: 'contractor2', password: '1234', role: 'CONTRACTOR' },
+  { name: '보험사 담당자', email: 'adjuster', password: '1234', role: 'ADJUSTER' },
 ];
 
 export function seedAccounts(db) {
