@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>공사 견적 승인</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; color: #222; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+    .msg { color: #b00020; min-height: 1.2em; }
+    .badge { font-size: 12px; background: #eef; padding: 2px 8px; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #eee; padding: 8px 6px; text-align: left; vertical-align: top; }
+    input { margin: 2px 4px 2px 0; padding: 4px; }
+    button { margin: 2px 4px 2px 0; padding: 4px 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <h1>공사 견적 승인</h1>
+
+  <div v-if="!token" class="card">
+    <h3>로그인</h3>
+    <input v-model="email" placeholder="이메일">
+    <input v-model="password" type="password" placeholder="비밀번호">
+    <button @click="login">로그인</button>
+    <p class="msg">{{ error }}</p>
+    <p>시연 계정: contractor@test.local / Contractor!2026, adjuster@test.local / Adjuster!2026</p>
+  </div>
+
+  <div v-else>
+    <p>
+      {{ user.name }} ({{ roleLabel }})
+      <button @click="load">새로고침</button>
+      <button @click="logout">로그아웃</button>
+    </p>
+    <p class="msg">{{ error }}</p>
+
+    <div v-if="user.role === 'CONTRACTOR'" class="card">
+      <h3>새 견적 작성</h3>
+      <input v-model="form.title" placeholder="공사명">
+      <div v-for="(item, i) in form.items" :key="i">
+        <input v-model="item.name" placeholder="항목명">
+        <input v-model.number="item.amount" type="number" placeholder="금액(원)">
+        <button @click="form.items.splice(i, 1)" :disabled="form.items.length === 1">삭제</button>
+      </div>
+      <button @click="form.items.push({ name: '', amount: null })">항목 추가</button>
+      <button @click="createEstimate">견적 저장</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>#</th><th>공사명 / 항목</th><th>금액</th><th>상태</th><th>작업</th></tr>
+      </thead>
+      <tbody>
+        <tr v-for="e in estimates" :key="e.id">
+          <td>{{ e.id }}</td>
+          <td>
+            {{ e.title }}
+            <div v-for="it in e.items" :key="it.name">- {{ it.name }} {{ won(it.amount) }}</div>
+            <div v-if="e.rejectReason" class="msg">반려 사유: {{ e.rejectReason }}</div>
+          </td>
+          <td>
+            {{ won(e.totalAmount) }}
+            <div v-if="e.approvedAmount">승인액 {{ won(e.approvedAmount) }}</div>
+            <div v-if="e.claim">청구액 {{ won(e.claim.amount) }}</div>
+          </td>
+          <td><span class="badge">{{ statusLabel[e.status] }}</span></td>
+          <td>
+            <template v-if="user.role === 'CONTRACTOR'">
+              <button v-if="['DRAFT', 'REJECTED'].includes(e.status)" @click="act(e, 'submit')">승인 요청</button>
+              <button v-if="e.status === 'APPROVED'" @click="act(e, 'complete')">공사 완료 보고</button>
+              <span v-if="e.status === 'COMPLETED'">
+                <input v-model.number="claimAmounts[e.id]" type="number" :placeholder="'최대 ' + e.approvedAmount">
+                <button @click="claim(e)">청구</button>
+              </span>
+            </template>
+            <template v-else>
+              <button v-if="e.status === 'SUBMITTED'" @click="act(e, 'approve')">승인</button>
+              <span v-if="e.status === 'SUBMITTED'">
+                <input v-model="reasons[e.id]" placeholder="반려 사유">
+                <button @click="reject(e)">반려</button>
+              </span>
+            </template>
+          </td>
+        </tr>
+        <tr v-if="estimates.length === 0"><td colspan="5">견적이 없습니다.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script>
+const { createApp, ref, computed, reactive, onMounted } = Vue;
+
+createApp({
+  setup() {
+    const token = ref('');
+    const user = ref(null);
+    const email = ref('contractor@test.local');
+    const password = ref('Contractor!2026');
+    const error = ref('');
+    const estimates = ref([]);
+    const reasons = reactive({});
+    const claimAmounts = reactive({});
+    const form = reactive({ title: '', items: [{ name: '', amount: null }] });
+
+    const statusLabel = {
+      DRAFT: '작성 중', SUBMITTED: '승인 대기', REJECTED: '반려',
+      APPROVED: '승인', COMPLETED: '공사 완료', CLAIMED: '청구 완료',
+    };
+    const roleLabel = computed(() => (user.value?.role === 'CONTRACTOR' ? '시공사' : '보험사 담당자'));
+    const won = (n) => (n == null ? '-' : n.toLocaleString('ko-KR') + '원');
+
+    async function api(path, method = 'GET', body) {
+      const headers = {};
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      if (token.value) headers.Authorization = 'Bearer ' + token.value;
+      const res = await fetch(path, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const data = res.status === 204 ? null : await res.json().catch(() => null);
+      if (res.status === 401 && path !== '/api/auth/login') {
+        token.value = '';
+        user.value = null;
+      }
+      if (!res.ok) throw new Error(data?.message ?? '요청에 실패했습니다.');
+      return data;
+    }
+
+    async function run(task) {
+      error.value = '';
+      try { await task(); } catch (e) { error.value = e.message; }
+    }
+
+    async function login() {
+      await run(async () => {
+        const data = await api('/api/auth/login', 'POST', { email: email.value, password: password.value });
+        token.value = data.accessToken;
+        user.value = data.user;
+        await load();
+      });
+    }
+
+    function logout() {
+      token.value = '';
+      user.value = null;
+      estimates.value = [];
+    }
+
+    async function load() {
+      await run(async () => { estimates.value = await api('/api/estimates'); });
+    }
+
+    async function createEstimate() {
+      await run(async () => {
+        await api('/api/estimates', 'POST', { title: form.title, items: form.items });
+        form.title = '';
+        form.items = [{ name: '', amount: null }];
+        await load();
+      });
+    }
+
+    async function act(e, name) {
+      await run(async () => {
+        await api(`/api/estimates/${e.id}/${name}`, 'POST');
+        await load();
+      });
+    }
+
+    async function reject(e) {
+      await run(async () => {
+        await api(`/api/estimates/${e.id}/reject`, 'POST', { reason: reasons[e.id] ?? '' });
+        await load();
+      });
+    }
+
+    async function claim(e) {
+      await run(async () => {
+        await api(`/api/estimates/${e.id}/claim`, 'POST', { amount: claimAmounts[e.id] });
+        await load();
+      });
+    }
+
+    return {
+      token, user, email, password, error, estimates, reasons, claimAmounts, form,
+      statusLabel, roleLabel, won, login, logout, load, createEstimate, act, reject, claim,
+    };
+  },
+}).mount('#app');
+</script>
+</body>
+</html>

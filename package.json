@@ -1,0 +1,19 @@
+{
+  "name": "estimate-approval",
+  "version": "1.0.0",
+  "description": "공사 견적 승인 서비스 (웹서비스설계 Term Project)",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
+  }
+}
