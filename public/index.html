@@ -261,6 +261,7 @@
       </div>
       <div class="actions-top">
         <button class="btn ghost" @click="load">새로고침</button>
+        <button class="btn ghost" @click="exportCsv">CSV 내려받기</button>
         <button v-if="user.role === 'CONTRACTOR'" class="btn" @click="openNew">+ 새 견적</button>
       </div>
     </div>
@@ -383,9 +384,23 @@
 
         <div class="section" v-if="user.role === 'CONTRACTOR' && drawer.status === 'COMPLETED'">
           <h3>공사대금 청구</h3>
+          <div style="font-size:13px;color:var(--ink3);margin-bottom:8px">공사 완료 후 30일 이내에만 청구할 수 있습니다.</div>
           <div class="field-row" style="margin-top:0">
             <input class="input num" type="number" v-model.number="claimAmounts[drawer.id]" :placeholder="'최대 ' + drawer.approvedAmount">
             <span style="color:var(--ink3);font-size:13px;white-space:nowrap">승인액 이하</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>메모 ({{ drawer.comments.length }})</h3>
+          <div v-if="drawer.comments.length === 0" style="font-size:13px;color:var(--ink3);margin-bottom:10px">아직 메모가 없습니다.</div>
+          <div v-for="(c, i) in drawer.comments" :key="i" class="notice-item" style="padding:8px 0">
+            {{ c.body }}
+            <small>{{ c.actorName }} · {{ c.createdAt }}</small>
+          </div>
+          <div class="field-row" style="margin-top:10px">
+            <input class="input" v-model="commentDraft[drawer.id]" placeholder="메모를 남기세요 (500자 이내)" @keyup.enter="addComment(drawer)">
+            <button class="btn ghost sm" @click="addComment(drawer)">등록</button>
           </div>
         </div>
 
@@ -466,6 +481,7 @@ createApp({
     const drawerId = ref(null);
     const showNew = ref(false);
     const reasons = reactive({});
+    const commentDraft = reactive({});
     const claimAmounts = reactive({});
     const form = reactive({ title: '', items: [{ name: '', amount: null }] });
 
@@ -645,6 +661,29 @@ createApp({
       await act(e, 'cancel', '견적을 취소했습니다.');
     }
 
+    async function addComment(e) {
+      const text = (commentDraft[e.id] ?? '').trim();
+      if (!text) { say('error', '메모 내용을 입력하세요.'); return; }
+      await run(async () => {
+        await api(`/api/estimates/${e.id}/comments`, 'POST', { body: text });
+        commentDraft[e.id] = '';
+        await load();
+      }, '메모를 등록했습니다.');
+    }
+
+    // CSV는 Bearer 토큰이 필요하므로 fetch로 받아 파일로 저장한다
+    async function exportCsv() {
+      await run(async () => {
+        const res = await fetch('/api/estimates/export.csv', { headers: { Authorization: 'Bearer ' + token.value } });
+        if (!res.ok) throw new Error('CSV를 내려받지 못했습니다.');
+        const url = URL.createObjectURL(await res.blob());
+        const a = document.createElement('a');
+        a.href = url; a.download = 'estimates.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+      }, 'CSV 파일을 내려받았습니다.');
+    }
+
     async function duplicate(e) {
       await run(async () => {
         const data = await api(`/api/estimates/${e.id}/duplicate`, 'POST');
@@ -673,7 +712,7 @@ createApp({
       statusLabel, actionLabel, roleLabel, formTotal, won, shortDate, countOf, claimedTotal,
       advancedCount, filtered, notices, pillClass, progressClass, hintText,
       fill, login, logout, load, toggle, resetFilters, openDrawer, closeDrawer, openNew,
-      createEstimate, act, reject, claim, cancel, duplicate,
+      createEstimate, act, reject, claim, cancel, duplicate, addComment, exportCsv, commentDraft,
     };
   },
 }).mount('#app');

@@ -49,6 +49,14 @@ export function openDb(file = 'data/estimate.sqlite') {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS estimate_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      estimate_id INTEGER NOT NULL REFERENCES estimates(id) ON DELETE CASCADE,
+      actor_id INTEGER NOT NULL REFERENCES users(id),
+      body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 500),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS claims (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       estimate_id INTEGER NOT NULL UNIQUE REFERENCES estimates(id),
