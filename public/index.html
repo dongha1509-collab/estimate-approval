@@ -4,203 +4,451 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>공사 견적 승인</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5.0.20/index.css">
   <style>
     :root {
-      --ink: #1f2933; --muted: #6b7785; --line: #e4e8ee; --bg: #f5f7fa;
-      --brand: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+      --bg: #F4F8F6; --card: #FFFFFF; --line: #E2ECE7;
+      --ink: #0F172A; --ink2: #475569; --ink3: #64748B;
+      --brand: #059669; --brand-hover: #047857; --brand-soft: #ECFDF5; --brand-line: #A7F3D0;
+      --warn: #B45309; --warn-soft: #FFFBEB; --warn-line: #FDE68A;
+      --bad: #DC2626; --bad-soft: #FEF2F2; --bad-line: #FECACA;
+      --shadow: 0 6px 20px rgba(15,23,42,0.06);
+      --shadow-lg: 0 24px 48px rgba(15,23,42,0.14);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; background: var(--bg); color: var(--ink); }
-    header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    header h1 { font-size: 18px; margin: 0; }
-    main { max-width: 1040px; margin: 24px auto; padding: 0 16px; }
-    .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
-    .card h2 { font-size: 16px; margin: 0 0 12px; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    input { padding: 8px 10px; border: 1px solid #cdd5df; border-radius: 8px; font-size: 14px; }
-    input.grow { flex: 1; min-width: 160px; }
-    input.amount { width: 150px; }
-    button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font-size: 14px; cursor: pointer; }
-    button.ghost { background: #eef2f7; color: var(--ink); }
-    button.danger { background: var(--bad); }
-    button:disabled { background: #c9d2dd; cursor: not-allowed; }
-    .notice { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 8px; color: #fff; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.15); z-index: 10; }
-    .notice.ok { background: var(--ok); }
-    .notice.error { background: var(--bad); }
-    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    .est { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff; }
-    .est-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
-    .est-head h3 { margin: 0; font-size: 16px; }
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eef2f7; color: var(--muted); }
-    .badge.submitted { background: #e0ecff; color: var(--brand); }
-    .badge.rejected { background: #fde8e8; color: var(--bad); }
-    .badge.approved, .badge.completed { background: #dcfce7; color: var(--ok); }
-    .badge.claimed { background: #e5e7eb; color: #374151; }
-    .steps { display: flex; gap: 4px; margin: 14px 0 6px; }
-    .steps div { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
-    .steps div.on { background: var(--brand); }
-    .steps-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-    table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
-    td { padding: 6px 4px; border-bottom: 1px solid #f0f2f5; }
-    td.num { text-align: right; white-space: nowrap; }
-    tr.total td { font-weight: 700; border-bottom: 0; }
-    .reason { background: #fde8e8; color: var(--bad); padding: 8px 10px; border-radius: 8px; font-size: 14px; margin-top: 8px; }
-    .hint { background: #f8fafc; border: 1px dashed #cbd5e1; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--muted); margin-top: 10px; }
-    .actions { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0f2f5; }
-    .items-edit div { margin-bottom: 6px; }
-    .login { max-width: 380px; margin: 60px auto; }
-    .login input { width: 100%; margin-bottom: 8px; }
-    .login button { width: 100%; margin-top: 4px; }
-    .demo { font-size: 12px; color: var(--muted); margin-top: 12px; line-height: 1.7; }
-    .demo button { font-size: 12px; padding: 4px 8px; margin-right: 4px; }
-    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-    .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-    .stat b { display: block; font-size: 20px; margin-top: 4px; }
-    .badge.cancelled { background: #f3f4f6; color: #9ca3af; text-decoration: line-through; }
-    details { margin-top: 10px; font-size: 13px; }
-    details summary { cursor: pointer; color: var(--brand); }
-    .hist { margin-top: 6px; color: var(--muted); }
-    .hist div { padding: 3px 0; border-bottom: 1px dotted #e5e7eb; }
-    @media (max-width: 640px) { main { margin: 12px auto; } input.amount { width: 110px; } }
+    html, body { margin: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, 'Malgun Gothic', system-ui, sans-serif;
+      background: var(--bg); color: var(--ink);
+      word-break: keep-all; line-height: 1.5; -webkit-font-smoothing: antialiased;
+    }
+    .num { font-family: 'Plus Jakarta Sans', 'Pretendard', sans-serif; font-variant-numeric: tabular-nums; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+
+    /* 헤더: 반투명 + 블러, 고정 */
+    .header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--line);
+    }
+    .header-inner { max-width: 1120px; margin: 0 auto; padding: 0 20px; height: 64px; display: flex; align-items: center; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 15px; }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #fff;
+      display: grid; place-items: center; position: relative; color: var(--ink2);
+    }
+    .icon-btn:hover { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-hover); }
+    .dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); border: 2px solid #fff; }
+    .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-hover); border: 1px solid var(--brand-line); font-weight: 700; display: grid; place-items: center; }
+
+    /* 팝오버 */
+    .pop-wrap { position: relative; }
+    .pop {
+      position: absolute; top: calc(100% + 10px); right: 0; width: 300px;
+      background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg);
+      padding: 14px; z-index: 40; animation: pop .14s ease-out;
+    }
+    .pop h4 { margin: 0 0 10px; font-size: 13px; color: var(--ink3); font-weight: 600; }
+    @keyframes pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    .notice-item { padding: 9px 0; border-bottom: 1px solid #f1f5f3; font-size: 13px; }
+    .notice-item:last-child { border-bottom: 0; }
+    .notice-item small { color: var(--ink3); display: block; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+      font-size: 13px; color: var(--ink2);
+    }
+    .chip.on { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-hover); font-weight: 600; }
+    .field-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+    .profile-meta { font-size: 13px; color: var(--ink2); margin-bottom: 10px; }
+
+    /* 공통 입력·버튼 */
+    .input {
+      width: 100%; padding: 10px 12px; border: 1px solid #CFDBD5; border-radius: 10px; background: #fff; outline: none;
+    }
+    .input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid transparent; background: var(--brand); color: #fff; font-weight: 600; font-size: 14px; }
+    .btn:hover:not(:disabled) { background: var(--brand-hover); }
+    .btn.ghost { background: #fff; color: var(--ink2); border-color: var(--line); }
+    .btn.ghost:hover:not(:disabled) { background: var(--brand-soft); color: var(--brand-hover); border-color: var(--brand-line); }
+    .btn.danger { background: #fff; color: var(--bad); border-color: var(--bad-line); }
+    .btn.danger:hover:not(:disabled) { background: var(--bad-soft); }
+    .btn.sm { padding: 7px 12px; font-size: 13px; }
+    .btn.block { width: 100%; }
+
+    /* 레이아웃 */
+    main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+    .page-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .page-title h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .page-title p { margin: 4px 0 0; color: var(--ink3); font-size: 14px; }
+    .actions-top { display: flex; gap: 8px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .stat { padding: 16px 18px; }
+    .stat .label { font-size: 13px; color: var(--ink3); }
+    .stat .value { font-size: 24px; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .stat .sub { font-size: 12px; color: var(--ink3); margin-top: 2px; }
+    .stat.hl { background: var(--brand-soft); border-color: var(--brand-line); }
+    .stat.hl .value { color: var(--brand-hover); }
+
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    .search { flex: 1; min-width: 200px; position: relative; }
+    .search input { padding-left: 38px; }
+    .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink3); }
+    .seg { display: inline-flex; background: #E9F1EE; border-radius: 10px; padding: 3px; }
+    .seg button { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; font-size: 13px; color: var(--ink3); font-weight: 600; }
+    .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+    .count { color: var(--ink3); font-size: 13px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+    .est { padding: 18px; cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+    .est:hover { transform: translateY(-2px); border-color: var(--brand-line); box-shadow: 0 12px 28px rgba(15,23,42,.08); }
+    .est-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .est-id { font-size: 12px; color: var(--ink3); }
+    .est-title { font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+    .est-amount { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .est-meta { font-size: 13px; color: var(--ink3); display: flex; gap: 8px; flex-wrap: wrap; }
+    .progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .progress div { height: 5px; border-radius: 3px; background: #E5EDE9; }
+    .progress div.on { background: var(--brand); }
+    .progress div.bad { background: var(--bad-line); }
+
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #F1F5F9; color: var(--ink3); white-space: nowrap; }
+    .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .pill.draft { background: #F1F5F9; color: #475569; }
+    .pill.submitted { background: #EFF6FF; color: #1D4ED8; }
+    .pill.rejected { background: var(--bad-soft); color: var(--bad); }
+    .pill.approved { background: var(--brand-soft); color: var(--brand-hover); }
+    .pill.completed { background: #F0FDF4; color: #15803D; }
+    .pill.claimed { background: #F5F3FF; color: #6D28D9; }
+    .pill.cancelled { background: #F8FAFC; color: #94A3B8; }
+
+    .empty { text-align: center; padding: 48px 16px; color: var(--ink3); }
+    .empty b { display: block; color: var(--ink2); font-size: 15px; margin-bottom: 6px; }
+
+    /* 드로어 · 모달 */
+    .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.28); backdrop-filter: blur(2px); z-index: 50; animation: fade .15s ease-out; }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: #fff; z-index: 51;
+      box-shadow: var(--shadow-lg); display: flex; flex-direction: column; animation: slide .2s ease-out;
+    }
+    @keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-start; gap: 12px; }
+    .drawer-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+    .drawer-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
+    .drawer-foot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; background: #FAFCFB; }
+    .section { margin-bottom: 22px; }
+    .section h3 { font-size: 13px; color: var(--ink3); margin: 0 0 10px; font-weight: 700; }
+    .items-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .items-table td { padding: 9px 0; border-bottom: 1px solid #f1f5f3; }
+    .items-table td.r { text-align: right; }
+    .items-table tr.sum td { font-weight: 800; border-bottom: 0; padding-top: 12px; }
+    .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kv div { background: #F8FAFC; border-radius: 10px; padding: 10px 12px; }
+    .kv small { display: block; color: var(--ink3); font-size: 12px; }
+    .kv b { font-size: 15px; }
+    .alert { border-radius: 10px; padding: 11px 13px; font-size: 14px; margin-bottom: 14px; }
+    .alert.bad { background: var(--bad-soft); color: #991B1B; border: 1px solid var(--bad-line); }
+    .alert.info { background: var(--brand-soft); color: var(--brand-hover); border: 1px solid var(--brand-line); }
+    .alert.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); }
+    .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+    .timeline li { position: relative; padding: 0 0 14px 22px; font-size: 13px; }
+    .timeline li::before { content: ''; position: absolute; left: 4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+    .timeline li::after { content: ''; position: absolute; left: 7.5px; top: 16px; bottom: 0; width: 1px; background: var(--line); }
+    .timeline li:last-child::after { display: none; }
+    .timeline small { color: var(--ink3); display: block; }
+    .textarea { width: 100%; min-height: 70px; padding: 10px 12px; border: 1px solid #CFDBD5; border-radius: 10px; resize: vertical; }
+    .modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; background: #fff; border-radius: 18px; box-shadow: var(--shadow-lg); z-index: 52; padding: 22px; animation: pop .16s ease-out; }
+    .modal h2 { margin: 0 0 14px; font-size: 18px; }
+    .row-items { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; margin-bottom: 8px; }
+
+    /* 토스트 */
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 11px 18px; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 600; box-shadow: var(--shadow-lg); z-index: 60; animation: pop .15s ease-out; }
+    .toast.ok { background: #0F172A; }
+    .toast.error { background: var(--bad); }
+
+    /* 로그인 */
+    .login-wrap { min-height: calc(100vh - 64px); display: grid; place-items: center; padding: 24px; }
+    .login { width: min(400px, 100%); padding: 28px; }
+    .login h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+    .login p.sub { margin: 0 0 20px; color: var(--ink3); font-size: 14px; }
+    .login .input + .input { margin-top: 8px; }
+    .login .btn { margin-top: 14px; }
+    .demo { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--ink3); }
+    .demo-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .demo-row button { border: 1px solid var(--line); background: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; color: var(--ink2); }
+    .demo-row button:hover { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-hover); }
+
+    @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) {
+      .header-inner { padding: 0 14px; }
+      .brand .t { display: none; }
+      main { padding: 16px 14px 56px; }
+      .grid { grid-template-columns: 1fr; }
+      .pop { width: calc(100vw - 28px); right: -58px; }
+      .row-items { grid-template-columns: 1fr 110px auto; }
+    }
   </style>
 </head>
 <body>
 <div id="app">
-  <div v-if="notice.text" class="notice" :class="notice.type">{{ notice.text }}</div>
+  <!-- 헤더 -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">견</div>
+        <span class="t">공사 견적 승인</span>
+      </div>
 
-  <header>
-    <h1>공사 견적 승인</h1>
-    <div v-if="user" class="row">
-      <span class="muted">{{ user.name }} · {{ roleLabel }}</span>
-      <button class="ghost" @click="load">새로고침</button>
-      <button class="ghost" @click="logout">로그아웃</button>
+      <div v-if="user" class="header-right">
+        <div class="pop-wrap">
+          <button class="icon-btn" title="알림" @click.stop="toggle('notice')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+            <span v-if="notices.length" class="dot"></span>
+          </button>
+          <div v-if="openPop === 'notice'" class="pop" @click.stop>
+            <h4>최근 알림</h4>
+            <div v-if="notices.length === 0" style="font-size:13px;color:var(--ink3)">아직 알림이 없습니다.</div>
+            <div v-for="n in notices" :key="n.key" class="notice-item">
+              <b class="num">#{{ n.estimateId }}</b> {{ n.text }}
+              <small>{{ n.actorName }} · {{ n.createdAt }}</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="pop-wrap">
+          <button class="avatar" title="내 계정" @click.stop="toggle('profile')">{{ user.name.slice(0, 1) }}</button>
+          <div v-if="openPop === 'profile'" class="pop" @click.stop>
+            <div class="profile-meta"><b>{{ user.name }}</b><br>{{ roleLabel }}</div>
+            <button class="btn ghost block sm" @click="logout">로그아웃</button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main>
-    <!-- 로그인 -->
-    <div v-if="!token" class="card login">
-      <h2>로그인</h2>
-      <input v-model="email" placeholder="이메일" @keyup.enter="login">
-      <input v-model="password" type="password" placeholder="비밀번호" @keyup.enter="login">
-      <button @click="login">로그인</button>
+  <!-- 로그인 -->
+  <div v-if="!token" class="login-wrap">
+    <div class="card login">
+      <h1>로그인</h1>
+      <p class="sub">견적 작성부터 승인, 청구까지 한 곳에서 관리합니다.</p>
+      <input class="input" v-model="email" placeholder="이메일" @keyup.enter="login">
+      <input class="input" v-model="password" type="password" placeholder="비밀번호" @keyup.enter="login">
+      <button class="btn block" @click="login">로그인</button>
       <div class="demo">
-        시연 계정 (클릭하면 채워집니다)<br>
-        <button class="ghost" @click="fill('contractor@test.local','Contractor!2026')">시공사 A</button>
-        <button class="ghost" @click="fill('contractor2@test.local','Contractor!2026')">시공사 B</button>
-        <button class="ghost" @click="fill('adjuster@test.local','Adjuster!2026')">보험사 담당자</button>
+        시연 계정 (눌러서 채우기)
+        <div class="demo-row">
+          <button @click="fill('contractor@test.local','Contractor!2026')">시공사 A</button>
+          <button @click="fill('contractor2@test.local','Contractor!2026')">시공사 B</button>
+          <button @click="fill('adjuster@test.local','Adjuster!2026')">보험사 담당자</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 목록 화면 -->
+  <main v-else>
+    <div class="page-title">
+      <div>
+        <h1>{{ user.role === 'CONTRACTOR' ? '내 견적' : '견적 관리' }}</h1>
+        <p>{{ user.role === 'CONTRACTOR' ? '작성한 견적의 진행 상황을 확인하세요.' : '승인 대기 건부터 처리해 주세요.' }}</p>
+      </div>
+      <div class="actions-top">
+        <button class="btn ghost" @click="load">새로고침</button>
+        <button v-if="user.role === 'CONTRACTOR'" class="btn" @click="openNew">+ 새 견적</button>
       </div>
     </div>
 
-    <template v-else>
-      <!-- 시공사: 견적 작성 -->
-      <div v-if="user.role === 'CONTRACTOR'" class="card">
-        <h2>새 견적 작성</h2>
-        <div class="row" style="margin-bottom:10px">
-          <input v-model="form.title" class="grow" placeholder="공사명 (예: 거실 도배 및 장판 교체)">
-        </div>
-        <div class="items-edit">
-          <div v-for="(item, i) in form.items" :key="i" class="row">
-            <input v-model="item.name" class="grow" placeholder="항목명">
-            <input v-model.number="item.amount" class="amount" type="number" placeholder="금액(원)">
-            <button class="ghost" @click="form.items.splice(i, 1)" :disabled="form.items.length === 1">삭제</button>
-          </div>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button class="ghost" @click="form.items.push({ name: '', amount: null })">항목 추가</button>
-          <span class="muted">합계 {{ won(formTotal) }}</span>
-          <button @click="createEstimate" style="margin-left:auto">견적 저장</button>
-        </div>
+    <div class="stats">
+      <div class="card stat"><div class="label">승인 대기</div><div class="value num">{{ countOf(['SUBMITTED']) }}</div><div class="sub">담당자 검토 필요</div></div>
+      <div class="card stat"><div class="label">승인·공사 진행</div><div class="value num">{{ countOf(['APPROVED','COMPLETED']) }}</div><div class="sub">승인 완료 기준</div></div>
+      <div class="card stat"><div class="label">청구 완료</div><div class="value num">{{ countOf(['CLAIMED']) }}</div><div class="sub">정산 끝난 견적</div></div>
+      <div class="card stat hl"><div class="label">청구 총액</div><div class="value num">{{ won(claimedTotal) }}</div><div class="sub">청구 완료 합계</div></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" v-model="query" placeholder="공사명 검색">
       </div>
-
-      <div class="card">
-        <h2>요약</h2>
-        <div class="summary">
-          <div class="stat">승인 대기<b>{{ countOf('SUBMITTED') }}건</b></div>
-          <div class="stat">승인<b>{{ countOf('APPROVED') }}건</b></div>
-          <div class="stat">공사 완료<b>{{ countOf('COMPLETED') }}건</b></div>
-          <div class="stat">청구 완료<b>{{ countOf('CLAIMED') }}건</b></div>
-          <div class="stat">청구 총액<b>{{ won(claimedTotal) }}</b></div>
-        </div>
+      <div class="seg">
+        <button :class="{ on: filterStatus === '' }" @click="filterStatus = ''">전체</button>
+        <button :class="{ on: filterStatus === 'SUBMITTED' }" @click="filterStatus = 'SUBMITTED'">승인 대기</button>
+        <button :class="{ on: filterStatus === 'REJECTED' }" @click="filterStatus = 'REJECTED'">반려</button>
       </div>
-
-      <div class="row" style="margin-bottom:12px">
-        <h2 style="font-size:16px;margin:0 12px 0 0">{{ user.role === 'CONTRACTOR' ? '내 견적' : '견적 관리' }}</h2>
-        <select v-model="filterStatus" style="padding:7px;border-radius:8px;border:1px solid #cdd5df">
-          <option value="">전체 상태</option>
-          <option v-for="(label, key) in statusLabel" :key="key" :value="key">{{ label }}</option>
-        </select>
-        <input v-model="filterQuery" placeholder="공사명 검색">
-        <span class="muted">{{ filtered.length }}건 표시</span>
-      </div>
-      <p v-if="filtered.length === 0" class="muted">조건에 맞는 견적이 없습니다.</p>
-
-      <div class="grid">
-        <div v-for="e in filtered" :key="e.id" class="est">
-          <div class="est-head">
-            <div>
-              <h3>#{{ e.id }} {{ e.title }}</h3>
-              <div class="muted">총액 {{ won(e.totalAmount) }}</div>
-            </div>
-            <span class="badge" :class="badgeClass(e.status)">{{ statusLabel[e.status] }}</span>
+      <div class="pop-wrap">
+        <button class="btn ghost sm" @click.stop="toggle('filter')">
+          상세 필터<span v-if="advancedCount"> · {{ advancedCount }}</span>
+        </button>
+        <div v-if="openPop === 'filter'" class="pop" @click.stop style="width:320px">
+          <h4>진행 상태</h4>
+          <div class="chip-row">
+            <button v-for="(label, key) in statusLabel" :key="key" class="chip" :class="{ on: filterStatus === key }" @click="filterStatus = filterStatus === key ? '' : key">{{ label }}</button>
           </div>
-
-          <div class="steps">
-            <div v-for="(s, idx) in stepNames" :key="s" :class="{ on: idx <= stepIndex(e.status) }"></div>
+          <h4 style="margin-top:14px">금액 범위 (원)</h4>
+          <div class="field-row" style="margin-top:0">
+            <input class="input num" type="number" v-model.number="minAmount" placeholder="최소">
+            <span style="color:var(--ink3)">~</span>
+            <input class="input num" type="number" v-model.number="maxAmount" placeholder="최대">
           </div>
-          <div class="steps-label"><span v-for="s in stepNames" :key="s">{{ s }}</span></div>
-
-          <table>
-            <tr v-for="it in e.items" :key="it.name"><td>{{ it.name }}</td><td class="num">{{ won(it.amount) }}</td></tr>
-            <tr class="total"><td>합계</td><td class="num">{{ won(e.totalAmount) }}</td></tr>
-          </table>
-
-          <div v-if="e.status === 'REJECTED' && e.rejectReason" class="reason">반려 사유: {{ e.rejectReason }}</div>
-          <div v-if="e.approvedAmount" class="muted">승인액 {{ won(e.approvedAmount) }}</div>
-          <div v-if="e.claim" class="muted">청구액 {{ won(e.claim.amount) }} (청구 시각 {{ e.claim.createdAt }})</div>
-
-          <div class="hint">{{ hintText(e) }}</div>
-
-          <details>
-            <summary>변경 이력 ({{ e.history.length }})</summary>
-            <div class="hist">
-              <div v-for="(h, i) in e.history" :key="i">
-                {{ h.createdAt }} · {{ h.actorName }} · {{ actionLabel[h.action] }}
-                <template v-if="h.fromStatus"> ({{ statusLabel[h.fromStatus] }} → {{ statusLabel[h.toStatus] }})</template>
-                <template v-else> ({{ statusLabel[h.toStatus] }})</template>
-                <template v-if="h.note"> · {{ h.note }}</template>
-              </div>
-            </div>
-          </details>
-
-          <div class="actions row">
-            <template v-if="user.role === 'CONTRACTOR'">
-              <button v-if="['DRAFT', 'REJECTED'].includes(e.status)" @click="act(e, 'submit', '승인 요청을 보냈습니다.')">승인 요청</button>
-              <button v-if="e.status === 'DRAFT'" class="ghost" @click="act(e, 'cancel', '견적을 취소했습니다.')">견적 취소</button>
-              <button v-if="e.status === 'APPROVED'" @click="act(e, 'complete', '공사 완료를 보고했습니다.')">공사 완료 보고</button>
-              <template v-if="e.status === 'COMPLETED'">
-                <input v-model.number="claimAmounts[e.id]" class="amount" type="number" :placeholder="'최대 ' + e.approvedAmount">
-                <button @click="claim(e)">공사대금 청구</button>
-              </template>
-            </template>
-            <template v-else>
-              <button v-if="e.status === 'SUBMITTED'" @click="act(e, 'approve', '승인했습니다.')">승인</button>
-              <template v-if="e.status === 'SUBMITTED'">
-                <input v-model="reasons[e.id]" class="grow" placeholder="반려 사유 (필수)">
-                <button class="danger" @click="reject(e)">반려</button>
-              </template>
-            </template>
+          <div class="field-row" style="justify-content:flex-end">
+            <button class="btn ghost sm" @click="resetFilters">초기화</button>
+            <button class="btn sm" @click="openPop = ''">적용</button>
           </div>
         </div>
       </div>
-    </template>
+      <span class="count num">{{ filtered.length }}건</span>
+    </div>
+
+    <div v-if="filtered.length === 0" class="card empty">
+      <b>{{ all.length === 0 ? '등록된 견적이 없습니다' : '조건에 맞는 견적이 없습니다' }}</b>
+      {{ user.role === 'CONTRACTOR' && all.length === 0 ? '새 견적을 작성해 보세요.' : '필터를 바꾸거나 검색어를 지워 보세요.' }}
+    </div>
+
+    <div class="grid">
+      <button v-for="e in filtered" :key="e.id" class="est" @click="openDrawer(e.id)">
+        <div class="est-top">
+          <span class="est-id num">#{{ e.id }}</span>
+          <span class="pill" :class="pillClass(e.status)">{{ statusLabel[e.status] }}</span>
+        </div>
+        <p class="est-title">{{ e.title }}</p>
+        <div class="est-amount num">{{ won(e.totalAmount) }}</div>
+        <div class="progress">
+          <div v-for="i in 5" :key="i" :class="progressClass(e, i - 1)"></div>
+        </div>
+        <div class="est-meta">
+          <span class="num">항목 {{ e.items.length }}개</span>
+          <span>·</span>
+          <span class="num">{{ shortDate(e.updatedAt) }}</span>
+        </div>
+      </button>
+    </div>
   </main>
+
+  <!-- 우측 슬라이드오버: 견적 상세 -->
+  <template v-if="drawer">
+    <div class="overlay" @click="closeDrawer"></div>
+    <aside class="drawer" role="dialog" aria-modal="true">
+      <div class="drawer-head">
+        <div style="flex:1;min-width:0">
+          <div class="est-id num" style="margin-bottom:4px">#{{ drawer.id }}</div>
+          <h2>{{ drawer.title }}</h2>
+        </div>
+        <span class="pill" :class="pillClass(drawer.status)">{{ statusLabel[drawer.status] }}</span>
+        <button class="icon-btn" @click="closeDrawer" title="닫기">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="alert info" v-if="drawer.status === 'SUBMITTED' && user.role === 'ADJUSTER'">
+          검토가 필요한 견적입니다. 승인하거나 사유를 적어 반려하세요.
+        </div>
+        <div class="alert bad" v-if="drawer.status === 'REJECTED' && drawer.rejectReason">
+          <b>반려 사유</b><br>{{ drawer.rejectReason }}
+        </div>
+        <div class="alert warn" v-if="drawer.status === 'CANCELLED'">취소된 견적입니다.</div>
+
+        <div class="section">
+          <h3>금액 요약</h3>
+          <div class="kv">
+            <div><small>견적 총액</small><b class="num">{{ won(drawer.totalAmount) }}</b></div>
+            <div><small>승인액</small><b class="num">{{ won(drawer.approvedAmount) }}</b></div>
+            <div><small>청구액</small><b class="num">{{ won(drawer.claim?.amount) }}</b></div>
+            <div><small>항목 수</small><b class="num">{{ drawer.items.length }}개</b></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>공사 항목</h3>
+          <table class="items-table">
+            <tr v-for="it in drawer.items" :key="it.name"><td>{{ it.name }}</td><td class="r num">{{ won(it.amount) }}</td></tr>
+            <tr class="sum"><td>합계</td><td class="r num">{{ won(drawer.totalAmount) }}</td></tr>
+          </table>
+        </div>
+
+        <div class="section">
+          <h3>다음 단계</h3>
+          <div style="font-size:14px;color:var(--ink2)">{{ hintText(drawer) }}</div>
+        </div>
+
+        <div class="section" v-if="user.role === 'ADJUSTER' && drawer.status === 'SUBMITTED'">
+          <h3>반려 사유</h3>
+          <textarea class="textarea" v-model="reasons[drawer.id]" placeholder="반려할 때만 입력하세요 (1~300자)"></textarea>
+        </div>
+
+        <div class="section" v-if="user.role === 'CONTRACTOR' && drawer.status === 'COMPLETED'">
+          <h3>공사대금 청구</h3>
+          <div class="field-row" style="margin-top:0">
+            <input class="input num" type="number" v-model.number="claimAmounts[drawer.id]" :placeholder="'최대 ' + drawer.approvedAmount">
+            <span style="color:var(--ink3);font-size:13px;white-space:nowrap">승인액 이하</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>변경 이력</h3>
+          <ul class="timeline">
+            <li v-for="(h, i) in drawer.history" :key="i">
+              <b>{{ actionLabel[h.action] }}</b>
+              <template v-if="h.fromStatus"> · {{ statusLabel[h.fromStatus] }} → {{ statusLabel[h.toStatus] }}</template>
+              <template v-else> · {{ statusLabel[h.toStatus] }}</template>
+              <template v-if="h.note"> · {{ h.note }}</template>
+              <small>{{ h.actorName }} · {{ h.createdAt }}</small>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="drawer-foot">
+        <template v-if="user.role === 'CONTRACTOR'">
+          <button v-if="['DRAFT','REJECTED'].includes(drawer.status)" class="btn" @click="act(drawer, 'submit', '승인 요청을 보냈습니다.')">승인 요청</button>
+          <button v-if="drawer.status === 'APPROVED'" class="btn" @click="act(drawer, 'complete', '공사 완료를 보고했습니다.')">공사 완료 보고</button>
+          <button v-if="drawer.status === 'COMPLETED'" class="btn" @click="claim(drawer)">청구하기</button>
+          <button v-if="drawer.status === 'DRAFT'" class="btn danger" @click="cancel(drawer)">견적 취소</button>
+          <button class="btn ghost" @click="duplicate(drawer)">복제</button>
+        </template>
+        <template v-else>
+          <button v-if="drawer.status === 'SUBMITTED'" class="btn" @click="act(drawer, 'approve', '승인했습니다.')">승인</button>
+          <button v-if="drawer.status === 'SUBMITTED'" class="btn danger" @click="reject(drawer)">반려</button>
+        </template>
+        <button class="btn ghost" style="margin-left:auto" @click="closeDrawer">닫기</button>
+      </div>
+    </aside>
+  </template>
+
+  <!-- 모달: 새 견적 작성 -->
+  <template v-if="showNew">
+    <div class="overlay" @click="showNew = false"></div>
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2>새 견적 작성</h2>
+      <input class="input" v-model="form.title" placeholder="공사명 (예: 거실 도배 및 장판 교체)" maxlength="100">
+      <div style="margin:14px 0 8px;font-size:13px;color:var(--ink3);font-weight:700">공사 항목</div>
+      <div v-for="(item, i) in form.items" :key="i" class="row-items">
+        <input class="input" v-model="item.name" placeholder="항목명">
+        <input class="input num" type="number" v-model.number="item.amount" placeholder="금액(원)">
+        <button class="btn ghost sm" @click="form.items.splice(i, 1)" :disabled="form.items.length === 1">삭제</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+        <button class="btn ghost sm" @click="form.items.push({ name: '', amount: null })">항목 추가</button>
+        <span class="num" style="margin-left:auto;font-weight:800">합계 {{ won(formTotal) }}</span>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px">
+        <button class="btn ghost" @click="showNew = false">취소</button>
+        <button class="btn" @click="createEstimate">저장</button>
+      </div>
+    </div>
+  </template>
+
+  <div v-if="notice.text" class="toast" :class="notice.type">{{ notice.text }}</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
 <script>
-const { createApp, ref, computed, reactive } = Vue;
+const { createApp, ref, computed, reactive, onMounted, onBeforeUnmount, watch } = Vue;
 
 createApp({
   setup() {
@@ -209,54 +457,87 @@ createApp({
     const email = ref('');
     const password = ref('');
     const notice = reactive({ type: '', text: '' });
-    const estimates = ref([]);
+    const all = ref([]);
+    const query = ref('');
     const filterStatus = ref('');
-    const filterQuery = ref('');
+    const minAmount = ref(null);
+    const maxAmount = ref(null);
+    const openPop = ref('');
+    const drawerId = ref(null);
+    const showNew = ref(false);
     const reasons = reactive({});
     const claimAmounts = reactive({});
     const form = reactive({ title: '', items: [{ name: '', amount: null }] });
 
     const statusLabel = {
-      DRAFT: '작성 중', SUBMITTED: '승인 대기', REJECTED: '반려',
-      APPROVED: '승인', COMPLETED: '공사 완료', CLAIMED: '청구 완료', CANCELLED: '취소',
+      DRAFT: '작성 중', SUBMITTED: '승인 대기', REJECTED: '반려', APPROVED: '승인',
+      COMPLETED: '공사 완료', CLAIMED: '청구 완료', CANCELLED: '취소',
     };
     const actionLabel = {
       CREATE: '작성', EDIT: '수정', SUBMIT: '승인 요청', APPROVE: '승인', REJECT: '반려',
       COMPLETE: '공사 완료 보고', CLAIM: '청구', CANCEL: '취소',
     };
-    const stepNames = ['작성', '승인 요청', '승인', '공사 완료', '청구'];
     const stepMap = { DRAFT: 0, REJECTED: 0, SUBMITTED: 1, APPROVED: 2, COMPLETED: 3, CLAIMED: 4, CANCELLED: -1 };
 
     const roleLabel = computed(() => (user.value?.role === 'CONTRACTOR' ? '시공사' : '보험사 담당자'));
-    const formTotal = computed(() => form.items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0));
+    const formTotal = computed(() => form.items.reduce((s, it) => s + (Number(it.amount) || 0), 0));
     const won = (n) => (n == null ? '-' : n.toLocaleString('ko-KR') + '원');
-    const stepIndex = (status) => stepMap[status] ?? 0;
-    const badgeClass = (status) => ({
-      SUBMITTED: 'submitted', REJECTED: 'rejected', APPROVED: 'approved', COMPLETED: 'completed', CLAIMED: 'claimed', CANCELLED: 'cancelled',
-    }[status] ?? '');
+    const shortDate = (s) => (s ? s.slice(5, 16) : '');
+    const countOf = (list) => all.value.filter((e) => list.includes(e.status)).length;
+    const claimedTotal = computed(() => all.value.filter((e) => e.claim).reduce((s, e) => s + e.claim.amount, 0));
+    const drawer = computed(() => all.value.find((e) => e.id === drawerId.value) ?? null);
 
-    const filtered = computed(() => estimates.value.filter((e) =>
-      (!filterStatus.value || e.status === filterStatus.value) &&
-      (!filterQuery.value.trim() || e.title.includes(filterQuery.value.trim()))));
-    const countOf = (status) => estimates.value.filter((e) => e.status === status).length;
-    const claimedTotal = computed(() => estimates.value
-      .filter((e) => e.claim).reduce((sum, e) => sum + e.claim.amount, 0));
+    const advancedCount = computed(() => [minAmount.value, maxAmount.value].filter((v) => v !== null && v !== '').length);
+
+    const filtered = computed(() => all.value.filter((e) => {
+      if (filterStatus.value && e.status !== filterStatus.value) return false;
+      const q = query.value.trim();
+      if (q && !e.title.includes(q)) return false;
+      if (minAmount.value !== null && minAmount.value !== '' && e.totalAmount < minAmount.value) return false;
+      if (maxAmount.value !== null && maxAmount.value !== '' && e.totalAmount > maxAmount.value) return false;
+      return true;
+    }));
+
+    // 알림: 다른 사람이 내 견적에 한 최근 처리
+    const notices = computed(() => {
+      const list = [];
+      for (const e of all.value) {
+        for (const h of e.history) {
+          if (h.actorName !== user.value?.name) {
+            list.push({
+              key: `${e.id}-${h.createdAt}-${h.action}`, estimateId: e.id,
+              text: `${actionLabel[h.action]}${h.note ? ' · ' + h.note : ''}`,
+              actorName: h.actorName, createdAt: h.createdAt,
+            });
+          }
+        }
+      }
+      return list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 8);
+    });
+
+    function pillClass(status) {
+      return { DRAFT: 'draft', SUBMITTED: 'submitted', REJECTED: 'rejected', APPROVED: 'approved', COMPLETED: 'completed', CLAIMED: 'claimed', CANCELLED: 'cancelled' }[status] ?? '';
+    }
+    function progressClass(e, idx) {
+      if (e.status === 'REJECTED' && idx === 1) return 'bad';
+      return idx <= stepMap[e.status] ? 'on' : '';
+    }
 
     function hintText(e) {
       if (user.value.role === 'CONTRACTOR') {
         return {
-          DRAFT: '항목을 확인한 뒤 승인 요청을 보내세요. 요청 전에는 취소할 수 있습니다.',
-          CANCELLED: '취소된 견적입니다.',
-          SUBMITTED: '담당자의 승인을 기다리는 중입니다. 이 동안에는 수정할 수 없습니다.',
+          DRAFT: '항목을 확인하고 승인 요청을 보내세요. 요청 전에는 취소하거나 복제할 수 있습니다.',
+          SUBMITTED: '담당자의 검토를 기다리는 중입니다. 이 동안에는 수정할 수 없습니다.',
           REJECTED: '반려 사유를 확인하고 견적을 수정한 뒤 다시 승인 요청을 보내세요.',
           APPROVED: '승인된 견적입니다. 공사를 마치면 완료 보고를 하세요.',
           COMPLETED: '승인액 이하 금액으로 공사대금을 청구할 수 있습니다. 청구는 한 번만 가능합니다.',
-          CLAIMED: '청구가 끝난 견적입니다.',
+          CLAIMED: '청구까지 끝난 견적입니다.',
+          CANCELLED: '취소된 견적입니다.',
         }[e.status];
       }
       return {
-        SUBMITTED: '시공사가 요청한 견적입니다. 승인하거나, 사유를 적어 반려하세요.',
-        DRAFT: '시공사가 작성 중인 견적입니다. 아직 승인 요청이 오지 않았습니다.',
+        SUBMITTED: '시공사가 요청한 견적입니다. 승인하거나 사유를 적어 반려하세요.',
+        DRAFT: '시공사가 작성 중인 견적입니다.',
         REJECTED: '반려된 견적입니다. 시공사의 수정을 기다립니다.',
         APPROVED: '승인되었습니다. 시공사의 공사 완료 보고를 기다립니다.',
         COMPLETED: '공사가 완료되었습니다. 시공사의 청구를 기다립니다.',
@@ -269,20 +550,17 @@ createApp({
       notice.type = type;
       notice.text = text;
       clearTimeout(say.timer);
-      say.timer = setTimeout(() => { notice.text = ''; }, 3500);
+      say.timer = setTimeout(() => { notice.text = ''; }, 3000);
     }
 
     async function api(path, method = 'GET', body) {
       const headers = {};
       if (body !== undefined) headers['Content-Type'] = 'application/json';
       if (token.value) headers.Authorization = 'Bearer ' + token.value;
-      const res = await fetch(path, {
-        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
       const data = res.status === 204 ? null : await res.json().catch(() => null);
       if (res.status === 401 && path !== '/api/auth/login') {
-        token.value = '';
-        user.value = null;
+        token.value = ''; user.value = null;
       }
       if (!res.ok) throw new Error(data?.message ?? '요청에 실패했습니다.');
       return data;
@@ -310,26 +588,33 @@ createApp({
     }
 
     function logout() {
-      token.value = '';
-      user.value = null;
-      estimates.value = [];
+      token.value = ''; user.value = null; all.value = []; drawerId.value = null; openPop.value = '';
     }
 
     async function load() {
       await run(async () => {
-        estimates.value = await api('/api/estimates');
-        for (const e of estimates.value) {
+        all.value = await api('/api/estimates');
+        for (const e of all.value) {
           if (e.status === 'COMPLETED' && claimAmounts[e.id] == null) claimAmounts[e.id] = e.approvedAmount;
         }
       });
     }
 
+    function toggle(name) { openPop.value = openPop.value === name ? '' : name; }
+    function resetFilters() { filterStatus.value = ''; minAmount.value = null; maxAmount.value = null; }
+    function openDrawer(id) { drawerId.value = id; openPop.value = ''; }
+    function closeDrawer() { drawerId.value = null; }
+    function openNew() {
+      form.title = ''; form.items = [{ name: '', amount: null }];
+      showNew.value = true;
+    }
+
     async function createEstimate() {
       await run(async () => {
-        await api('/api/estimates', 'POST', { title: form.title, items: form.items });
-        form.title = '';
-        form.items = [{ name: '', amount: null }];
+        const data = await api('/api/estimates', 'POST', { title: form.title, items: form.items });
+        showNew.value = false;
         await load();
+        openDrawer(data.id);
       }, '견적을 저장했습니다.');
     }
 
@@ -355,11 +640,40 @@ createApp({
       }, '공사대금 청구가 완료되었습니다.');
     }
 
+    async function cancel(e) {
+      if (!confirm('이 견적을 취소할까요? 취소한 견적은 되돌릴 수 없습니다.')) return;
+      await act(e, 'cancel', '견적을 취소했습니다.');
+    }
+
+    async function duplicate(e) {
+      await run(async () => {
+        const data = await api(`/api/estimates/${e.id}/duplicate`, 'POST');
+        await load();
+        openDrawer(data.id);
+      }, '견적을 복제했습니다.');
+    }
+
+    // 팝오버 바깥을 누르거나 Esc를 누르면 닫는다
+    const onDocClick = () => { openPop.value = ''; };
+    const onKey = (ev) => {
+      if (ev.key !== 'Escape') return;
+      if (openPop.value) openPop.value = '';
+      else if (showNew.value) showNew.value = false;
+      else if (drawerId.value) closeDrawer();
+    };
+    onMounted(() => { document.addEventListener('click', onDocClick); document.addEventListener('keydown', onKey); });
+    onBeforeUnmount(() => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onKey); });
+
+    // 드로어나 모달이 열려 있으면 뒤쪽 스크롤을 막는다
+    watch([drawerId, showNew], ([d, n]) => { document.body.style.overflow = d || n ? 'hidden' : ''; });
+
     return {
-      token, user, email, password, notice, estimates, reasons, claimAmounts, form,
-      filterStatus, filterQuery, filtered, countOf, claimedTotal,
-      statusLabel, actionLabel, stepNames, roleLabel, formTotal, won, stepIndex, badgeClass, hintText,
-      fill, login, logout, load, createEstimate, act, reject, claim,
+      token, user, email, password, notice, all, query, filterStatus, minAmount, maxAmount,
+      openPop, drawer, showNew, reasons, claimAmounts, form,
+      statusLabel, actionLabel, roleLabel, formTotal, won, shortDate, countOf, claimedTotal,
+      advancedCount, filtered, notices, pillClass, progressClass, hintText,
+      fill, login, logout, load, toggle, resetFilters, openDrawer, closeDrawer, openNew,
+      createEstimate, act, reject, claim, cancel, duplicate,
     };
   },
 }).mount('#app');

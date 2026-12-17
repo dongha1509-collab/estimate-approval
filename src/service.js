@@ -253,3 +253,24 @@ export function rejectEstimate(db, actor, id, body) {
     note: reason,
   }));
 }
+
+// 견적 복제: 기존 견적의 공사명·항목을 가져와 새 작성 중 견적을 만든다.
+export function duplicateEstimate(db, actor, id) {
+  const source = loadEstimate(db, id);
+  assertOwner(actor, source);
+  const items = db
+    .prepare('SELECT name, amount FROM estimate_items WHERE estimate_id = ? ORDER BY id')
+    .all(id)
+    .map((row) => ({ name: row.name, amount: row.amount }));
+  return tx(db, () => {
+    const title = `${[...source.title].slice(0, 93).join('')} (복사)`;
+    const result = db
+      .prepare(`INSERT INTO estimates (contractor_id, title, status, total_amount)
+                VALUES (?, ?, 'DRAFT', ?)`)
+      .run(actor.id, title, sumAmount(items));
+    const newId = Number(result.lastInsertRowid);
+    insertItems(db, newId, items);
+    record(db, newId, actor.id, 'CREATE', null, 'DRAFT', `#${id} 복제`);
+    return newId;
+  });
+}

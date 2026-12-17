@@ -55,6 +55,11 @@ export function createApp({ db, jwtSecret }) {
   action('reject', svc.rejectEstimate);
   action('complete', svc.completeEstimate);
   action('cancel', svc.cancelEstimate);
+
+  app.post('/api/estimates/:id/duplicate', (req, res) => {
+    const newId = svc.duplicateEstimate(db, req.actor, parseId(req.params.id));
+    res.status(201).location(`/api/estimates/${newId}`).json(svc.getEstimate(db, req.actor, newId));
+  });
   action('claim', svc.claimEstimate);
 
   app.use('/api', (req, res) => {

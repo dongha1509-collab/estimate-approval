@@ -283,3 +283,19 @@ test('목록 필터: 상태와 공사명으로 거를 수 있고, 잘못된 상�
     await t.close();
   }
 });
+
+test('복제: 본인 견적을 복사해 작성 중 상태의 새 견적을 만든다', async () => {
+  const t = await setup();
+  try {
+    const created = await t.call('POST', '/api/estimates', { as: C1, body: sample() });
+    const copy = await t.call('POST', `/api/estimates/${created.data.id}/duplicate`, { as: C1 });
+    assert.equal(copy.status, 201);
+    assert.equal(copy.data.status, 'DRAFT');
+    assert.equal(copy.data.totalAmount, 500000);
+    assert.equal(copy.data.items.length, 2);
+    assert.match(copy.data.title, /\(복사\)$/);
+    assert.equal((await t.call('POST', `/api/estimates/${created.data.id}/duplicate`, { as: C2 })).status, 403);
+  } finally {
+    await t.close();
+  }
+});
