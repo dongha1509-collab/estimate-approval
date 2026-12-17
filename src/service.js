@@ -1,7 +1,6 @@
 import { badRequest, conflict, forbidden, notFound } from './errors.js';
 
 const MAX_AMOUNT = 100_000_000;
-export const CLAIM_DEADLINE_DAYS = 30;
 export const STATUSES = ['DRAFT', 'SUBMITTED', 'REJECTED', 'APPROVED', 'COMPLETED', 'CLAIMED', 'CANCELLED'];
 
 // ---------- 입력 검증 ----------
@@ -103,10 +102,6 @@ function toDto(db, estimate) {
   const claim = db
     .prepare('SELECT amount, created_at AS createdAt FROM claims WHERE estimate_id = ?')
     .get(estimate.id) ?? null;
-  const comments = db.prepare(`
-    SELECT c.body, c.created_at AS createdAt, u.name AS actorName
-    FROM estimate_comments c JOIN users u ON u.id = c.actor_id
-    WHERE c.estimate_id = ? ORDER BY c.id`).all(estimate.id);
   const history = db.prepare(`
     SELECT h.action, h.from_status AS fromStatus, h.to_status AS toStatus,
            h.note, h.created_at AS createdAt, u.name AS actorName
@@ -123,7 +118,6 @@ function toDto(db, estimate) {
     items,
     claim,
     history,
-    comments,
     updatedAt: estimate.updated_at,
   };
 }
@@ -231,12 +225,6 @@ export function claimEstimate(db, actor, id, body) {
   if (!Number.isInteger(amount) || amount < 1 || amount > estimate.approved_amount) {
     throw badRequest(`청구 금액은 1원 이상 ${estimate.approved_amount}원 이하여야 합니다.`);
   }
-  const daysSinceComplete = db.prepare(`
-    SELECT julianday('now') - julianday(created_at) AS days FROM estimate_history
-    WHERE estimate_id = ? AND action = 'COMPLETE' ORDER BY id DESC LIMIT 1`).get(id)?.days;
-  if (daysSinceComplete !== undefined && daysSinceComplete > CLAIM_DEADLINE_DAYS) {
-    throw conflict(`공사 완료 후 ${CLAIM_DEADLINE_DAYS}일이 지나 청구할 수 없습니다.`);
-  }
   tx(db, () => {
     changeStatus(db, actor, id, ['COMPLETED'], 'CLAIMED', 'CLAIM', { note: `${amount}원 청구` });
     db.prepare('INSERT INTO claims (estimate_id, amount) VALUES (?, ?)').run(id, amount);
@@ -285,31 +273,4 @@ export function duplicateEstimate(db, actor, id) {
     record(db, newId, actor.id, 'CREATE', null, 'DRAFT', `#${id} 복제`);
     return newId;
   });
-}
-
-// 메모: 시공사는 본인 견적에만, 담당자는 모든 견적에 남길 수 있다
-export function addComment(db, actor, id, body) {
-  const estimate = loadEstimate(db, id);
-  if (actor.role === 'CONTRACTOR') assertOwner(actor, estimate);
-  const text = typeof body.body === 'string' ? body.body.trim() : '';
-  if (text.length < 1 || text.length > 500) throw badRequest('메모는 1~500자로 입력해야 합니다.');
-  db.prepare('INSERT INTO estimate_comments (estimate_id, actor_id, body) VALUES (?, ?, ?)').run(id, actor.id, text);
-}
-
-// CSV 내보내기: 내가 볼 수 있는 견적만, 엑셀에서 한글이 깨지지 않도록 BOM을 붙인다
-const STATUS_KO = {
-  DRAFT: '작성 중', SUBMITTED: '승인 대기', REJECTED: '반려', APPROVED: '승인',
-  COMPLETED: '공사 완료', CLAIMED: '청구 완료', CANCELLED: '취소',
-};
-export function exportCsv(db, actor) {
-  const rows = listEstimates(db, actor);
-  const escape = (value) => {
-    const text = value == null ? '' : String(value);
-    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const lines = [
-    ['번호', '공사명', '상태', '견적 총액', '승인액', '청구액', '수정일시'],
-    ...rows.map((r) => [r.id, r.title, STATUS_KO[r.status], r.totalAmount, r.approvedAmount, r.claim?.amount, r.updatedAt]),
-  ].map((line) => line.map(escape).join(','));
-  return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }

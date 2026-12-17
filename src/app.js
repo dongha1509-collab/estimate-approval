@@ -32,13 +32,6 @@ export function createApp({ db, jwtSecret }) {
     res.status(201).location(`/api/estimates/${id}`).json(svc.getEstimate(db, req.actor, id));
   });
 
-  // 주의: 정적 경로(export.csv)는 :id 경로보다 먼저 등록해야 한다
-  app.get('/api/estimates/export.csv', (req, res) => {
-    res.type('text/csv; charset=utf-8');
-    res.set('Content-Disposition', 'attachment; filename="estimates.csv"');
-    res.send(svc.exportCsv(db, req.actor));
-  });
-
   app.get('/api/estimates/:id', (req, res) => {
     res.json(svc.getEstimate(db, req.actor, parseId(req.params.id)));
   });
@@ -68,12 +61,6 @@ export function createApp({ db, jwtSecret }) {
     res.status(201).location(`/api/estimates/${newId}`).json(svc.getEstimate(db, req.actor, newId));
   });
   action('claim', svc.claimEstimate);
-
-  app.post('/api/estimates/:id/comments', (req, res) => {
-    const id = parseId(req.params.id);
-    svc.addComment(db, req.actor, id, req.body ?? {});
-    res.status(201).json(svc.getEstimate(db, req.actor, id));
-  });
 
   app.use('/api', (req, res) => {
     res.status(404).json({ code: 'NOT_FOUND', message: '요청한 API가 없습니다.' });

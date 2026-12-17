@@ -57,9 +57,7 @@ npm test
 | 승인 | 보험사 담당자 | 승인 대기 | 승인액 = 견적 합계 |
 | 반려 | 보험사 담당자 | 승인 대기 | 사유 필수 (1~300자) |
 | 공사 완료 보고 | 시공사 본인 | 승인 | - |
-| 청구 | 시공사 본인 | 공사 완료 | 승인액 이하, 한 번만, 공사 완료 후 30일 이내 |
-| 복제 | 시공사 본인 | 모든 상태 | 공사명과 항목을 복사해 작성 중 견적 생성 |
-| 메모 | 시공사(본인 견적), 담당자 | 모든 상태 | 1~500자 |
+| 청구 | 시공사 본인 | 공사 완료 | 승인액 이하, 한 번만 |
 
 상태 전이: `작성 중 → 승인 대기 → 승인 → 공사 완료 → 청구 완료`, 승인 대기에서 `반려`로 갈 수 있고 반려된 견적은 수정 후 다시 요청할 수 있습니다. 작성 중 견적은 `취소`로 끝낼 수 있습니다.
 
@@ -78,9 +76,6 @@ npm test
 | POST | `/api/estimates/:id/approve` | 승인 (담당자) |
 | POST | `/api/estimates/:id/reject` | 반려 (담당자, `reason` 필수) |
 | POST | `/api/estimates/:id/cancel` | 견적 취소 (작성 중만) |
-| POST | `/api/estimates/:id/duplicate` | 견적 복제 |
-| POST | `/api/estimates/:id/comments` | 메모 등록 (`body` 필수) |
-| GET | `/api/estimates/export.csv` | 내가 볼 수 있는 견적을 CSV로 내려받기 |
 | POST | `/api/estimates/:id/complete` | 공사 완료 보고 |
 | POST | `/api/estimates/:id/claim` | 청구 (`amount` 필수) |
 
@@ -92,7 +87,7 @@ npm test
 - **상태 변경:** `UPDATE ... WHERE status IN (...)` 조건부 갱신을 사용합니다. 변경된 행이 없으면 409를 냅니다. 같은 견적에 대한 중복 승인이나 중복 청구를 막습니다.
 - **일관성:** 청구 기록 저장과 상태 변경은 하나의 트랜잭션입니다. `claims.estimate_id`에 UNIQUE 제약을 두어 DB 수준에서도 중복 청구를 막습니다.
 
-## 9. 기존 DB 파일 주의 (상태 `CANCELLED` 추가 시점 기준)
+## 9. 기존 DB 파일 주의
 
 상태 `CANCELLED`가 추가되어 스키마가 바뀌었습니다. 이전 버전으로 만든 `data/estimate.sqlite`가 있다면 서버를 끄고 `data` 폴더를 지운 뒤 다시 실행하세요. 시연용 데이터만 저장되므로 지워도 괜찮습니다.
 

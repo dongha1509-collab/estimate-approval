@@ -61,7 +61,7 @@ async function setup() {
     db.close();
   }
 
-  return { db, call, close, base, tokenFor };
+  return { db, call, close };
 }
 
 // 작성 후 승인 요청까지 마친 견적 ID를 돌려준다
@@ -295,58 +295,6 @@ test('복제: 본인 견적을 복사해 작성 중 상태의 새 견적을 만�
     assert.equal(copy.data.items.length, 2);
     assert.match(copy.data.title, /\(복사\)$/);
     assert.equal((await t.call('POST', `/api/estimates/${created.data.id}/duplicate`, { as: C2 })).status, 403);
-  } finally {
-    await t.close();
-  }
-});
-
-test('메모: 시공사는 본인 견적에만, 담당자는 어디에나 메모를 남길 수 있다', async () => {
-  const t = await setup();
-  try {
-    const created = await t.call('POST', '/api/estimates', { as: C1, body: sample() });
-    const id = created.data.id;
-    const mine = await t.call('POST', `/api/estimates/${id}/comments`, { as: C1, body: { body: '현장 사진 추가할게요' } });
-    assert.equal(mine.status, 201);
-    assert.equal(mine.data.comments.length, 1);
-    assert.equal(mine.data.comments[0].actorName, '시공사 A');
-    assert.equal((await t.call('POST', `/api/estimates/${id}/comments`, { as: C2, body: { body: '남의 견적' } })).status, 403);
-    assert.equal((await t.call('POST', `/api/estimates/${id}/comments`, { as: ADJ, body: { body: '확인했습니다' } })).status, 201);
-    assert.equal((await t.call('POST', `/api/estimates/${id}/comments`, { as: C1, body: { body: '   ' } })).status, 400);
-  } finally {
-    await t.close();
-  }
-});
-
-test('청구 기한: 공사 완료 후 30일이 지나면 청구할 수 없다', async () => {
-  const t = await setup();
-  try {
-    const id = await submittedEstimate(t);
-    await t.call('POST', `/api/estimates/${id}/approve`, { as: ADJ });
-    await t.call('POST', `/api/estimates/${id}/complete`, { as: C1 });
-    t.db.prepare("UPDATE estimate_history SET created_at = datetime('now', '-31 days') WHERE estimate_id = ? AND action = 'COMPLETE'").run(id);
-    const late = await t.call('POST', `/api/estimates/${id}/claim`, { as: C1, body: { amount: 500000 } });
-    assert.equal(late.status, 409);
-    assert.match(late.data.message, /30일/);
-    assert.equal((await t.call('GET', `/api/estimates/${id}`, { as: C1 })).data.status, 'COMPLETED');
-  } finally {
-    await t.close();
-  }
-});
-
-test('CSV: 내 견적만 내려받을 수 있고 헤더와 공사명이 들어 있다', async () => {
-  const t = await setup();
-  try {
-    await t.call('POST', '/api/estimates', { as: C1, body: { title: '쉼표, 포함 공사', items: [{ name: '도배', amount: 100 }] } });
-    await t.call('POST', '/api/estimates', { as: C2, body: { title: '다른 시공사 공사', items: [{ name: '도배', amount: 100 }] } });
-    const res = await fetch(`${t.base}/api/estimates/export.csv`, {
-      headers: { Authorization: `Bearer ${await t.tokenFor(C1)}` },
-    });
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get('content-type'), /text\/csv/);
-    const body = await res.text();
-    assert.match(body, /번호,공사명,상태/);
-    assert.match(body, /"쉼표, 포함 공사"/);
-    assert.doesNotMatch(body, /다른 시공사 공사/);
   } finally {
     await t.close();
   }
