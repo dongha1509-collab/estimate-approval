@@ -1,6 +1,7 @@
 import { badRequest, conflict, forbidden, notFound } from './errors.js';
 
 const MAX_AMOUNT = 100_000_000;
+export const STATUSES = ['DRAFT', 'SUBMITTED', 'REJECTED', 'APPROVED', 'COMPLETED', 'CLAIMED', 'CANCELLED'];
 
 // ---------- 입력 검증 ----------
 
@@ -61,18 +62,28 @@ function assertAdjuster(actor) {
   if (actor.role !== 'ADJUSTER') throw forbidden('보험사 담당자만 실행할 수 있습니다.');
 }
 
-// 조건부 갱신: 현재 상태가 fromStates 중 하나일 때만 변경한다.
-// 변경된 행이 0개면 다른 요청이 먼저 상태를 바꾼 것이므로 409를 낸다.
-function changeStatus(db, id, fromStates, setSql, params = []) {
-  const placeholders = fromStates.map(() => '?').join(', ');
-  const result = db
-    .prepare(`UPDATE estimates SET ${setSql}, updated_at = datetime('now')
-              WHERE id = ? AND status IN (${placeholders})`)
-    .run(...params, id, ...fromStates);
-  if (result.changes === 0) {
-    const current = loadEstimate(db, id);
+function record(db, estimateId, actorId, action, fromStatus, toStatus, note = null) {
+  db.prepare(`INSERT INTO estimate_history (estimate_id, actor_id, action, from_status, to_status, note)
+              VALUES (?, ?, ?, ?, ?, ?)`)
+    .run(estimateId, actorId, action, fromStatus, toStatus, note);
+}
+
+// 상태 변경 + 이력 기록. 반드시 tx() 안에서 호출한다.
+// 현재 상태가 fromStates에 없으면 409를 낸다.
+function changeStatus(db, actor, id, fromStates, toState, action, { extraSql = '', extraParams = [], note = null } = {}) {
+  const current = loadEstimate(db, id);
+  if (!fromStates.includes(current.status)) {
     throw conflict(`현재 상태(${current.status})에서는 이 작업을 할 수 없습니다.`);
   }
+  const sets = ['status = ?', "updated_at = datetime('now')"];
+  if (extraSql) sets.push(extraSql);
+  const result = db
+    .prepare(`UPDATE estimates SET ${sets.join(', ')} WHERE id = ? AND status = ?`)
+    .run(toState, ...extraParams, id, current.status);
+  if (result.changes === 0) {
+    throw conflict(`현재 상태(${current.status})에서는 이 작업을 할 수 없습니다.`);
+  }
+  record(db, id, actor.id, action, current.status, toState, note);
 }
 
 function sumAmount(items) {
@@ -91,6 +102,11 @@ function toDto(db, estimate) {
   const claim = db
     .prepare('SELECT amount, created_at AS createdAt FROM claims WHERE estimate_id = ?')
     .get(estimate.id) ?? null;
+  const history = db.prepare(`
+    SELECT h.action, h.from_status AS fromStatus, h.to_status AS toStatus,
+           h.note, h.created_at AS createdAt, u.name AS actorName
+    FROM estimate_history h JOIN users u ON u.id = h.actor_id
+    WHERE h.estimate_id = ? ORDER BY h.id`).all(estimate.id);
   return {
     id: estimate.id,
     title: estimate.title,
@@ -101,16 +117,36 @@ function toDto(db, estimate) {
     rejectReason: estimate.reject_reason,
     items,
     claim,
+    history,
     updatedAt: estimate.updated_at,
   };
 }
 
 // ---------- 조회 ----------
 
-export function listEstimates(db, actor) {
-  const rows = actor.role === 'CONTRACTOR'
-    ? db.prepare('SELECT * FROM estimates WHERE contractor_id = ? ORDER BY id DESC').all(actor.id)
-    : db.prepare('SELECT * FROM estimates ORDER BY id DESC').all();
+// 목록 조회: 시공사는 본인 견적만. status와 q(공사명 검색)로 거를 수 있다.
+export function listEstimates(db, actor, { status, q } = {}) {
+  const where = [];
+  const params = [];
+  if (actor.role === 'CONTRACTOR') {
+    where.push('contractor_id = ?');
+    params.push(actor.id);
+  }
+  if (status !== undefined) {
+    if (typeof status !== 'string' || !STATUSES.includes(status)) throw badRequest('알 수 없는 상태입니다.');
+    where.push('status = ?');
+    params.push(status);
+  }
+  if (q !== undefined) {
+    if (typeof q !== 'string' || q.trim().length > 50) throw badRequest('검색어는 50자 이하 문자열이어야 합니다.');
+    const keyword = q.trim();
+    if (keyword) {
+      where.push('instr(title, ?) > 0');
+      params.push(keyword);
+    }
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const rows = db.prepare(`SELECT * FROM estimates ${whereSql} ORDER BY id DESC`).all(...params);
   return rows.map((row) => toDto(db, row));
 }
 
@@ -122,7 +158,6 @@ export function getEstimate(db, actor, id) {
 
 // ---------- 시공사 행동 ----------
 
-// 작성: 누구나 시공사라면 DRAFT 상태로 생성
 export function createEstimate(db, actor, body) {
   if (actor.role !== 'CONTRACTOR') throw forbidden('시공사만 견적을 작성할 수 있습니다.');
   const title = validateTitle(body.title);
@@ -134,14 +169,14 @@ export function createEstimate(db, actor, body) {
       .run(actor.id, title, sumAmount(items));
     const id = Number(result.lastInsertRowid);
     insertItems(db, id, items);
+    record(db, id, actor.id, 'CREATE', null, 'DRAFT');
     return id;
   });
 }
 
-// 수정: DRAFT 또는 REJECTED 상태에서만 가능. 수정하면 DRAFT로 돌아간다.
+// 수정: 작성 중·반려 상태에서만. 수정하면 작성 중으로 돌아간다.
 export function updateEstimate(db, actor, id, body) {
-  const before = loadEstimate(db, id);
-  assertOwner(actor, before);
+  assertOwner(actor, loadEstimate(db, id));
   const title = validateTitle(body.title);
   const items = validateItems(body.items);
   tx(db, () => {
@@ -156,25 +191,30 @@ export function updateEstimate(db, actor, id, body) {
       .run(title, sumAmount(items), id);
     db.prepare('DELETE FROM estimate_items WHERE estimate_id = ?').run(id);
     insertItems(db, id, items);
+    record(db, id, actor.id, 'EDIT', current.status, 'DRAFT');
   });
   return id;
 }
 
-// 승인 요청: DRAFT 또는 REJECTED → SUBMITTED
+// 승인 요청: 작성 중·반려 → 승인 대기
 export function submitEstimate(db, actor, id) {
-  const estimate = loadEstimate(db, id);
-  assertOwner(actor, estimate);
-  tx(db, () => changeStatus(db, id, ['DRAFT', 'REJECTED'], "status = 'SUBMITTED'"));
+  assertOwner(actor, loadEstimate(db, id));
+  tx(db, () => changeStatus(db, actor, id, ['DRAFT', 'REJECTED'], 'SUBMITTED', 'SUBMIT'));
 }
 
-// 공사 완료 보고: APPROVED → COMPLETED
+// 견적 취소: 작성 중인 견적만. 승인 요청 이후에는 취소할 수 없다.
+export function cancelEstimate(db, actor, id) {
+  assertOwner(actor, loadEstimate(db, id));
+  tx(db, () => changeStatus(db, actor, id, ['DRAFT'], 'CANCELLED', 'CANCEL'));
+}
+
+// 공사 완료 보고: 승인 → 공사 완료
 export function completeEstimate(db, actor, id) {
-  const estimate = loadEstimate(db, id);
-  assertOwner(actor, estimate);
-  tx(db, () => changeStatus(db, id, ['APPROVED'], "status = 'COMPLETED'"));
+  assertOwner(actor, loadEstimate(db, id));
+  tx(db, () => changeStatus(db, actor, id, ['APPROVED'], 'COMPLETED', 'COMPLETE'));
 }
 
-// 청구: COMPLETED → CLAIMED, 승인액 이하, 한 번만
+// 청구: 공사 완료 → 청구 완료. 승인액 이하, 한 번만.
 export function claimEstimate(db, actor, id, body) {
   const estimate = loadEstimate(db, id);
   assertOwner(actor, estimate);
@@ -186,26 +226,30 @@ export function claimEstimate(db, actor, id, body) {
     throw badRequest(`청구 금액은 1원 이상 ${estimate.approved_amount}원 이하여야 합니다.`);
   }
   tx(db, () => {
-    changeStatus(db, id, ['COMPLETED'], "status = 'CLAIMED'");
+    changeStatus(db, actor, id, ['COMPLETED'], 'CLAIMED', 'CLAIM', { note: `${amount}원 청구` });
     db.prepare('INSERT INTO claims (estimate_id, amount) VALUES (?, ?)').run(id, amount);
   });
 }
 
 // ---------- 보험사 담당자 행동 ----------
 
-// 승인: SUBMITTED → APPROVED, 승인액은 견적 합계
+// 승인: 승인 대기 → 승인, 승인액은 견적 합계
 export function approveEstimate(db, actor, id) {
   assertAdjuster(actor);
   loadEstimate(db, id);
-  tx(db, () =>
-    changeStatus(db, id, ['SUBMITTED'], "status = 'APPROVED', approved_amount = total_amount"));
+  tx(db, () => changeStatus(db, actor, id, ['SUBMITTED'], 'APPROVED', 'APPROVE', {
+    extraSql: 'approved_amount = total_amount',
+  }));
 }
 
-// 반려: SUBMITTED → REJECTED, 사유 필수
+// 반려: 승인 대기 → 반려, 사유 필수
 export function rejectEstimate(db, actor, id, body) {
   assertAdjuster(actor);
   loadEstimate(db, id);
   const reason = validateReason(body.reason);
-  tx(db, () =>
-    changeStatus(db, id, ['SUBMITTED'], "status = 'REJECTED', reject_reason = ?", [reason]));
+  tx(db, () => changeStatus(db, actor, id, ['SUBMITTED'], 'REJECTED', 'REJECT', {
+    extraSql: 'reject_reason = ?',
+    extraParams: [reason],
+    note: reason,
+  }));
 }

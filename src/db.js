@@ -23,7 +23,7 @@ export function openDb(file = 'data/estimate.sqlite') {
       contractor_id INTEGER NOT NULL REFERENCES users(id),
       title TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'DRAFT'
-        CHECK (status IN ('DRAFT', 'SUBMITTED', 'REJECTED', 'APPROVED', 'COMPLETED', 'CLAIMED')),
+        CHECK (status IN ('DRAFT', 'SUBMITTED', 'REJECTED', 'APPROVED', 'COMPLETED', 'CLAIMED', 'CANCELLED')),
       total_amount INTEGER NOT NULL,
       approved_amount INTEGER,
       reject_reason TEXT,
@@ -36,6 +36,17 @@ export function openDb(file = 'data/estimate.sqlite') {
       estimate_id INTEGER NOT NULL REFERENCES estimates(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       amount INTEGER NOT NULL CHECK (amount > 0)
+    );
+
+    CREATE TABLE IF NOT EXISTS estimate_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      estimate_id INTEGER NOT NULL REFERENCES estimates(id) ON DELETE CASCADE,
+      actor_id INTEGER NOT NULL REFERENCES users(id),
+      action TEXT NOT NULL,
+      from_status TEXT,
+      to_status TEXT NOT NULL,
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS claims (

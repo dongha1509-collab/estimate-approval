@@ -218,3 +218,68 @@ test('입력: 금액이 음수이거나 항목이 없으면 400이다', async ()
     await t.close();
   }
 });
+
+test('취소: 작성 중인 견적은 본인이 취소할 수 있고, 승인 요청 후에는 취소할 수 없다', async () => {
+  const t = await setup();
+  try {
+    const created = await t.call('POST', '/api/estimates', { as: C1, body: sample() });
+    const id = created.data.id;
+    assert.equal((await t.call('POST', `/api/estimates/${id}/cancel`, { as: C2 })).status, 403);
+    const cancelled = await t.call('POST', `/api/estimates/${id}/cancel`, { as: C1 });
+    assert.equal(cancelled.data.status, 'CANCELLED');
+    assert.equal((await t.call('POST', `/api/estimates/${id}/submit`, { as: C1 })).status, 409);
+
+    const other = await t.call('POST', '/api/estimates', { as: C1, body: sample() });
+    await t.call('POST', `/api/estimates/${other.data.id}/submit`, { as: C1 });
+    assert.equal((await t.call('POST', `/api/estimates/${other.data.id}/cancel`, { as: C1 })).status, 409);
+  } finally {
+    await t.close();
+  }
+});
+
+test('변경 이력: 상태가 바뀔 때마다 누가 어떤 상태로 바꿨는지 남는다', async () => {
+  const t = await setup();
+  try {
+    const created = await t.call('POST', '/api/estimates', { as: C1, body: sample() });
+    const id = created.data.id;
+    await t.call('POST', `/api/estimates/${id}/submit`, { as: C1 });
+    await t.call('POST', `/api/estimates/${id}/reject`, { as: ADJ, body: { reason: '항목 누락' } });
+    await t.call('PATCH', `/api/estimates/${id}`, { as: C1, body: sample() });
+    await t.call('POST', `/api/estimates/${id}/submit`, { as: C1 });
+    await t.call('POST', `/api/estimates/${id}/approve`, { as: ADJ });
+    await t.call('POST', `/api/estimates/${id}/complete`, { as: C1 });
+    await t.call('POST', `/api/estimates/${id}/claim`, { as: C1, body: { amount: 500000 } });
+
+    const detail = await t.call('GET', `/api/estimates/${id}`, { as: C1 });
+    assert.deepEqual(
+      detail.data.history.map((h) => h.action),
+      ['CREATE', 'SUBMIT', 'REJECT', 'EDIT', 'SUBMIT', 'APPROVE', 'COMPLETE', 'CLAIM'],
+    );
+    const reject = detail.data.history.find((h) => h.action === 'REJECT');
+    assert.equal(reject.actorName, '보험사 담당자');
+    assert.equal(reject.note, '항목 누락');
+  } finally {
+    await t.close();
+  }
+});
+
+test('목록 필터: 상태와 공사명으로 거를 수 있고, 잘못된 상태는 400이다', async () => {
+  const t = await setup();
+  try {
+    const a = await t.call('POST', '/api/estimates', { as: C1, body: { title: '거실 도배', items: [{ name: '도배', amount: 100 }] } });
+    await t.call('POST', '/api/estimates', { as: C1, body: { title: '주방 타일', items: [{ name: '타일', amount: 100 }] } });
+    await t.call('POST', `/api/estimates/${a.data.id}/submit`, { as: C1 });
+
+    const submitted = await t.call('GET', '/api/estimates?status=SUBMITTED', { as: C1 });
+    assert.equal(submitted.data.length, 1);
+    assert.equal(submitted.data[0].title, '거실 도배');
+
+    const byTitle = await t.call('GET', `/api/estimates?q=${encodeURIComponent('타일')}`, { as: ADJ });
+    assert.equal(byTitle.data.length, 1);
+    assert.equal(byTitle.data[0].title, '주방 타일');
+
+    assert.equal((await t.call('GET', '/api/estimates?status=NOPE', { as: C1 })).status, 400);
+  } finally {
+    await t.close();
+  }
+});

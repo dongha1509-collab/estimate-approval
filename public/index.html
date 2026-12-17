@@ -54,6 +54,14 @@
     .login button { width: 100%; margin-top: 4px; }
     .demo { font-size: 12px; color: var(--muted); margin-top: 12px; line-height: 1.7; }
     .demo button { font-size: 12px; padding: 4px 8px; margin-right: 4px; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+    .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+    .stat b { display: block; font-size: 20px; margin-top: 4px; }
+    .badge.cancelled { background: #f3f4f6; color: #9ca3af; text-decoration: line-through; }
+    details { margin-top: 10px; font-size: 13px; }
+    details summary { cursor: pointer; color: var(--brand); }
+    .hist { margin-top: 6px; color: var(--muted); }
+    .hist div { padding: 3px 0; border-bottom: 1px dotted #e5e7eb; }
     @media (max-width: 640px) { main { margin: 12px auto; } input.amount { width: 110px; } }
   </style>
 </head>
@@ -106,11 +114,30 @@
         </div>
       </div>
 
-      <h2 style="font-size:16px">{{ user.role === 'CONTRACTOR' ? '내 견적' : '승인 관리' }} ({{ estimates.length }})</h2>
-      <p v-if="estimates.length === 0" class="muted">등록된 견적이 없습니다.</p>
+      <div class="card">
+        <h2>요약</h2>
+        <div class="summary">
+          <div class="stat">승인 대기<b>{{ countOf('SUBMITTED') }}건</b></div>
+          <div class="stat">승인<b>{{ countOf('APPROVED') }}건</b></div>
+          <div class="stat">공사 완료<b>{{ countOf('COMPLETED') }}건</b></div>
+          <div class="stat">청구 완료<b>{{ countOf('CLAIMED') }}건</b></div>
+          <div class="stat">청구 총액<b>{{ won(claimedTotal) }}</b></div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:12px">
+        <h2 style="font-size:16px;margin:0 12px 0 0">{{ user.role === 'CONTRACTOR' ? '내 견적' : '견적 관리' }}</h2>
+        <select v-model="filterStatus" style="padding:7px;border-radius:8px;border:1px solid #cdd5df">
+          <option value="">전체 상태</option>
+          <option v-for="(label, key) in statusLabel" :key="key" :value="key">{{ label }}</option>
+        </select>
+        <input v-model="filterQuery" placeholder="공사명 검색">
+        <span class="muted">{{ filtered.length }}건 표시</span>
+      </div>
+      <p v-if="filtered.length === 0" class="muted">조건에 맞는 견적이 없습니다.</p>
 
       <div class="grid">
-        <div v-for="e in estimates" :key="e.id" class="est">
+        <div v-for="e in filtered" :key="e.id" class="est">
           <div class="est-head">
             <div>
               <h3>#{{ e.id }} {{ e.title }}</h3>
@@ -135,9 +162,22 @@
 
           <div class="hint">{{ hintText(e) }}</div>
 
+          <details>
+            <summary>변경 이력 ({{ e.history.length }})</summary>
+            <div class="hist">
+              <div v-for="(h, i) in e.history" :key="i">
+                {{ h.createdAt }} · {{ h.actorName }} · {{ actionLabel[h.action] }}
+                <template v-if="h.fromStatus"> ({{ statusLabel[h.fromStatus] }} → {{ statusLabel[h.toStatus] }})</template>
+                <template v-else> ({{ statusLabel[h.toStatus] }})</template>
+                <template v-if="h.note"> · {{ h.note }}</template>
+              </div>
+            </div>
+          </details>
+
           <div class="actions row">
             <template v-if="user.role === 'CONTRACTOR'">
               <button v-if="['DRAFT', 'REJECTED'].includes(e.status)" @click="act(e, 'submit', '승인 요청을 보냈습니다.')">승인 요청</button>
+              <button v-if="e.status === 'DRAFT'" class="ghost" @click="act(e, 'cancel', '견적을 취소했습니다.')">견적 취소</button>
               <button v-if="e.status === 'APPROVED'" @click="act(e, 'complete', '공사 완료를 보고했습니다.')">공사 완료 보고</button>
               <template v-if="e.status === 'COMPLETED'">
                 <input v-model.number="claimAmounts[e.id]" class="amount" type="number" :placeholder="'최대 ' + e.approvedAmount">
@@ -170,29 +210,43 @@ createApp({
     const password = ref('');
     const notice = reactive({ type: '', text: '' });
     const estimates = ref([]);
+    const filterStatus = ref('');
+    const filterQuery = ref('');
     const reasons = reactive({});
     const claimAmounts = reactive({});
     const form = reactive({ title: '', items: [{ name: '', amount: null }] });
 
     const statusLabel = {
       DRAFT: '작성 중', SUBMITTED: '승인 대기', REJECTED: '반려',
-      APPROVED: '승인', COMPLETED: '공사 완료', CLAIMED: '청구 완료',
+      APPROVED: '승인', COMPLETED: '공사 완료', CLAIMED: '청구 완료', CANCELLED: '취소',
+    };
+    const actionLabel = {
+      CREATE: '작성', EDIT: '수정', SUBMIT: '승인 요청', APPROVE: '승인', REJECT: '반려',
+      COMPLETE: '공사 완료 보고', CLAIM: '청구', CANCEL: '취소',
     };
     const stepNames = ['작성', '승인 요청', '승인', '공사 완료', '청구'];
-    const stepMap = { DRAFT: 0, REJECTED: 0, SUBMITTED: 1, APPROVED: 2, COMPLETED: 3, CLAIMED: 4 };
+    const stepMap = { DRAFT: 0, REJECTED: 0, SUBMITTED: 1, APPROVED: 2, COMPLETED: 3, CLAIMED: 4, CANCELLED: -1 };
 
     const roleLabel = computed(() => (user.value?.role === 'CONTRACTOR' ? '시공사' : '보험사 담당자'));
     const formTotal = computed(() => form.items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0));
     const won = (n) => (n == null ? '-' : n.toLocaleString('ko-KR') + '원');
     const stepIndex = (status) => stepMap[status] ?? 0;
     const badgeClass = (status) => ({
-      SUBMITTED: 'submitted', REJECTED: 'rejected', APPROVED: 'approved', COMPLETED: 'completed', CLAIMED: 'claimed',
+      SUBMITTED: 'submitted', REJECTED: 'rejected', APPROVED: 'approved', COMPLETED: 'completed', CLAIMED: 'claimed', CANCELLED: 'cancelled',
     }[status] ?? '');
+
+    const filtered = computed(() => estimates.value.filter((e) =>
+      (!filterStatus.value || e.status === filterStatus.value) &&
+      (!filterQuery.value.trim() || e.title.includes(filterQuery.value.trim()))));
+    const countOf = (status) => estimates.value.filter((e) => e.status === status).length;
+    const claimedTotal = computed(() => estimates.value
+      .filter((e) => e.claim).reduce((sum, e) => sum + e.claim.amount, 0));
 
     function hintText(e) {
       if (user.value.role === 'CONTRACTOR') {
         return {
-          DRAFT: '항목을 확인한 뒤 승인 요청을 보내세요. 요청 후에는 담당자가 검토합니다.',
+          DRAFT: '항목을 확인한 뒤 승인 요청을 보내세요. 요청 전에는 취소할 수 있습니다.',
+          CANCELLED: '취소된 견적입니다.',
           SUBMITTED: '담당자의 승인을 기다리는 중입니다. 이 동안에는 수정할 수 없습니다.',
           REJECTED: '반려 사유를 확인하고 견적을 수정한 뒤 다시 승인 요청을 보내세요.',
           APPROVED: '승인된 견적입니다. 공사를 마치면 완료 보고를 하세요.',
@@ -202,11 +256,12 @@ createApp({
       }
       return {
         SUBMITTED: '시공사가 요청한 견적입니다. 승인하거나, 사유를 적어 반려하세요.',
-        DRAFT: '시공사가 작성 중인 견적입니다.',
+        DRAFT: '시공사가 작성 중인 견적입니다. 아직 승인 요청이 오지 않았습니다.',
         REJECTED: '반려된 견적입니다. 시공사의 수정을 기다립니다.',
         APPROVED: '승인되었습니다. 시공사의 공사 완료 보고를 기다립니다.',
         COMPLETED: '공사가 완료되었습니다. 시공사의 청구를 기다립니다.',
         CLAIMED: '청구까지 끝난 견적입니다.',
+        CANCELLED: '시공사가 취소한 견적입니다.',
       }[e.status];
     }
 
@@ -302,7 +357,8 @@ createApp({
 
     return {
       token, user, email, password, notice, estimates, reasons, claimAmounts, form,
-      statusLabel, stepNames, roleLabel, formTotal, won, stepIndex, badgeClass, hintText,
+      filterStatus, filterQuery, filtered, countOf, claimedTotal,
+      statusLabel, actionLabel, stepNames, roleLabel, formTotal, won, stepIndex, badgeClass, hintText,
       fill, login, logout, load, createEstimate, act, reject, claim,
     };
   },

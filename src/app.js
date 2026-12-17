@@ -24,7 +24,7 @@ export function createApp({ db, jwtSecret }) {
   app.use('/api/estimates', auth);
 
   app.get('/api/estimates', (req, res) => {
-    res.json(svc.listEstimates(db, req.actor));
+    res.json(svc.listEstimates(db, req.actor, { status: req.query.status, q: req.query.q }));
   });
 
   app.post('/api/estimates', (req, res) => {
@@ -54,6 +54,7 @@ export function createApp({ db, jwtSecret }) {
   action('approve', svc.approveEstimate);
   action('reject', svc.rejectEstimate);
   action('complete', svc.completeEstimate);
+  action('cancel', svc.cancelEstimate);
   action('claim', svc.claimEstimate);
 
   app.use('/api', (req, res) => {
