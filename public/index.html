@@ -5,102 +5,170 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>공사 견적 승인</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; color: #222; }
-    .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
-    .msg { color: #b00020; min-height: 1.2em; }
-    .badge { font-size: 12px; background: #eef; padding: 2px 8px; border-radius: 4px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border-bottom: 1px solid #eee; padding: 8px 6px; text-align: left; vertical-align: top; }
-    input { margin: 2px 4px 2px 0; padding: 4px; }
-    button { margin: 2px 4px 2px 0; padding: 4px 10px; cursor: pointer; }
+    :root {
+      --ink: #1f2933; --muted: #6b7785; --line: #e4e8ee; --bg: #f5f7fa;
+      --brand: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; background: var(--bg); color: var(--ink); }
+    header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    header h1 { font-size: 18px; margin: 0; }
+    main { max-width: 1040px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .card h2 { font-size: 16px; margin: 0 0 12px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input { padding: 8px 10px; border: 1px solid #cdd5df; border-radius: 8px; font-size: 14px; }
+    input.grow { flex: 1; min-width: 160px; }
+    input.amount { width: 150px; }
+    button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font-size: 14px; cursor: pointer; }
+    button.ghost { background: #eef2f7; color: var(--ink); }
+    button.danger { background: var(--bad); }
+    button:disabled { background: #c9d2dd; cursor: not-allowed; }
+    .notice { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 8px; color: #fff; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.15); z-index: 10; }
+    .notice.ok { background: var(--ok); }
+    .notice.error { background: var(--bad); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .est { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff; }
+    .est-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+    .est-head h3 { margin: 0; font-size: 16px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eef2f7; color: var(--muted); }
+    .badge.submitted { background: #e0ecff; color: var(--brand); }
+    .badge.rejected { background: #fde8e8; color: var(--bad); }
+    .badge.approved, .badge.completed { background: #dcfce7; color: var(--ok); }
+    .badge.claimed { background: #e5e7eb; color: #374151; }
+    .steps { display: flex; gap: 4px; margin: 14px 0 6px; }
+    .steps div { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+    .steps div.on { background: var(--brand); }
+    .steps-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+    td { padding: 6px 4px; border-bottom: 1px solid #f0f2f5; }
+    td.num { text-align: right; white-space: nowrap; }
+    tr.total td { font-weight: 700; border-bottom: 0; }
+    .reason { background: #fde8e8; color: var(--bad); padding: 8px 10px; border-radius: 8px; font-size: 14px; margin-top: 8px; }
+    .hint { background: #f8fafc; border: 1px dashed #cbd5e1; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+    .actions { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0f2f5; }
+    .items-edit div { margin-bottom: 6px; }
+    .login { max-width: 380px; margin: 60px auto; }
+    .login input { width: 100%; margin-bottom: 8px; }
+    .login button { width: 100%; margin-top: 4px; }
+    .demo { font-size: 12px; color: var(--muted); margin-top: 12px; line-height: 1.7; }
+    .demo button { font-size: 12px; padding: 4px 8px; margin-right: 4px; }
+    @media (max-width: 640px) { main { margin: 12px auto; } input.amount { width: 110px; } }
   </style>
 </head>
 <body>
 <div id="app">
-  <h1>공사 견적 승인</h1>
+  <div v-if="notice.text" class="notice" :class="notice.type">{{ notice.text }}</div>
 
-  <div v-if="!token" class="card">
-    <h3>로그인</h3>
-    <input v-model="email" placeholder="이메일">
-    <input v-model="password" type="password" placeholder="비밀번호">
-    <button @click="login">로그인</button>
-    <p class="msg">{{ error }}</p>
-    <p>시연 계정: contractor@test.local / Contractor!2026, adjuster@test.local / Adjuster!2026</p>
-  </div>
+  <header>
+    <h1>공사 견적 승인</h1>
+    <div v-if="user" class="row">
+      <span class="muted">{{ user.name }} · {{ roleLabel }}</span>
+      <button class="ghost" @click="load">새로고침</button>
+      <button class="ghost" @click="logout">로그아웃</button>
+    </div>
+  </header>
 
-  <div v-else>
-    <p>
-      {{ user.name }} ({{ roleLabel }})
-      <button @click="load">새로고침</button>
-      <button @click="logout">로그아웃</button>
-    </p>
-    <p class="msg">{{ error }}</p>
-
-    <div v-if="user.role === 'CONTRACTOR'" class="card">
-      <h3>새 견적 작성</h3>
-      <input v-model="form.title" placeholder="공사명">
-      <div v-for="(item, i) in form.items" :key="i">
-        <input v-model="item.name" placeholder="항목명">
-        <input v-model.number="item.amount" type="number" placeholder="금액(원)">
-        <button @click="form.items.splice(i, 1)" :disabled="form.items.length === 1">삭제</button>
+  <main>
+    <!-- 로그인 -->
+    <div v-if="!token" class="card login">
+      <h2>로그인</h2>
+      <input v-model="email" placeholder="이메일" @keyup.enter="login">
+      <input v-model="password" type="password" placeholder="비밀번호" @keyup.enter="login">
+      <button @click="login">로그인</button>
+      <div class="demo">
+        시연 계정 (클릭하면 채워집니다)<br>
+        <button class="ghost" @click="fill('contractor@test.local','Contractor!2026')">시공사 A</button>
+        <button class="ghost" @click="fill('contractor2@test.local','Contractor!2026')">시공사 B</button>
+        <button class="ghost" @click="fill('adjuster@test.local','Adjuster!2026')">보험사 담당자</button>
       </div>
-      <button @click="form.items.push({ name: '', amount: null })">항목 추가</button>
-      <button @click="createEstimate">견적 저장</button>
     </div>
 
-    <table>
-      <thead>
-        <tr><th>#</th><th>공사명 / 항목</th><th>금액</th><th>상태</th><th>작업</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="e in estimates" :key="e.id">
-          <td>{{ e.id }}</td>
-          <td>
-            {{ e.title }}
-            <div v-for="it in e.items" :key="it.name">- {{ it.name }} {{ won(it.amount) }}</div>
-            <div v-if="e.rejectReason" class="msg">반려 사유: {{ e.rejectReason }}</div>
-          </td>
-          <td>
-            {{ won(e.totalAmount) }}
-            <div v-if="e.approvedAmount">승인액 {{ won(e.approvedAmount) }}</div>
-            <div v-if="e.claim">청구액 {{ won(e.claim.amount) }}</div>
-          </td>
-          <td><span class="badge">{{ statusLabel[e.status] }}</span></td>
-          <td>
+    <template v-else>
+      <!-- 시공사: 견적 작성 -->
+      <div v-if="user.role === 'CONTRACTOR'" class="card">
+        <h2>새 견적 작성</h2>
+        <div class="row" style="margin-bottom:10px">
+          <input v-model="form.title" class="grow" placeholder="공사명 (예: 거실 도배 및 장판 교체)">
+        </div>
+        <div class="items-edit">
+          <div v-for="(item, i) in form.items" :key="i" class="row">
+            <input v-model="item.name" class="grow" placeholder="항목명">
+            <input v-model.number="item.amount" class="amount" type="number" placeholder="금액(원)">
+            <button class="ghost" @click="form.items.splice(i, 1)" :disabled="form.items.length === 1">삭제</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="ghost" @click="form.items.push({ name: '', amount: null })">항목 추가</button>
+          <span class="muted">합계 {{ won(formTotal) }}</span>
+          <button @click="createEstimate" style="margin-left:auto">견적 저장</button>
+        </div>
+      </div>
+
+      <h2 style="font-size:16px">{{ user.role === 'CONTRACTOR' ? '내 견적' : '승인 관리' }} ({{ estimates.length }})</h2>
+      <p v-if="estimates.length === 0" class="muted">등록된 견적이 없습니다.</p>
+
+      <div class="grid">
+        <div v-for="e in estimates" :key="e.id" class="est">
+          <div class="est-head">
+            <div>
+              <h3>#{{ e.id }} {{ e.title }}</h3>
+              <div class="muted">총액 {{ won(e.totalAmount) }}</div>
+            </div>
+            <span class="badge" :class="badgeClass(e.status)">{{ statusLabel[e.status] }}</span>
+          </div>
+
+          <div class="steps">
+            <div v-for="(s, idx) in stepNames" :key="s" :class="{ on: idx <= stepIndex(e.status) }"></div>
+          </div>
+          <div class="steps-label"><span v-for="s in stepNames" :key="s">{{ s }}</span></div>
+
+          <table>
+            <tr v-for="it in e.items" :key="it.name"><td>{{ it.name }}</td><td class="num">{{ won(it.amount) }}</td></tr>
+            <tr class="total"><td>합계</td><td class="num">{{ won(e.totalAmount) }}</td></tr>
+          </table>
+
+          <div v-if="e.status === 'REJECTED' && e.rejectReason" class="reason">반려 사유: {{ e.rejectReason }}</div>
+          <div v-if="e.approvedAmount" class="muted">승인액 {{ won(e.approvedAmount) }}</div>
+          <div v-if="e.claim" class="muted">청구액 {{ won(e.claim.amount) }} (청구 시각 {{ e.claim.createdAt }})</div>
+
+          <div class="hint">{{ hintText(e) }}</div>
+
+          <div class="actions row">
             <template v-if="user.role === 'CONTRACTOR'">
-              <button v-if="['DRAFT', 'REJECTED'].includes(e.status)" @click="act(e, 'submit')">승인 요청</button>
-              <button v-if="e.status === 'APPROVED'" @click="act(e, 'complete')">공사 완료 보고</button>
-              <span v-if="e.status === 'COMPLETED'">
-                <input v-model.number="claimAmounts[e.id]" type="number" :placeholder="'최대 ' + e.approvedAmount">
-                <button @click="claim(e)">청구</button>
-              </span>
+              <button v-if="['DRAFT', 'REJECTED'].includes(e.status)" @click="act(e, 'submit', '승인 요청을 보냈습니다.')">승인 요청</button>
+              <button v-if="e.status === 'APPROVED'" @click="act(e, 'complete', '공사 완료를 보고했습니다.')">공사 완료 보고</button>
+              <template v-if="e.status === 'COMPLETED'">
+                <input v-model.number="claimAmounts[e.id]" class="amount" type="number" :placeholder="'최대 ' + e.approvedAmount">
+                <button @click="claim(e)">공사대금 청구</button>
+              </template>
             </template>
             <template v-else>
-              <button v-if="e.status === 'SUBMITTED'" @click="act(e, 'approve')">승인</button>
-              <span v-if="e.status === 'SUBMITTED'">
-                <input v-model="reasons[e.id]" placeholder="반려 사유">
-                <button @click="reject(e)">반려</button>
-              </span>
+              <button v-if="e.status === 'SUBMITTED'" @click="act(e, 'approve', '승인했습니다.')">승인</button>
+              <template v-if="e.status === 'SUBMITTED'">
+                <input v-model="reasons[e.id]" class="grow" placeholder="반려 사유 (필수)">
+                <button class="danger" @click="reject(e)">반려</button>
+              </template>
             </template>
-          </td>
-        </tr>
-        <tr v-if="estimates.length === 0"><td colspan="5">견적이 없습니다.</td></tr>
-      </tbody>
-    </table>
-  </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </main>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
 <script>
-const { createApp, ref, computed, reactive, onMounted } = Vue;
+const { createApp, ref, computed, reactive } = Vue;
 
 createApp({
   setup() {
     const token = ref('');
     const user = ref(null);
-    const email = ref('contractor@test.local');
-    const password = ref('Contractor!2026');
-    const error = ref('');
+    const email = ref('');
+    const password = ref('');
+    const notice = reactive({ type: '', text: '' });
     const estimates = ref([]);
     const reasons = reactive({});
     const claimAmounts = reactive({});
@@ -110,8 +178,44 @@ createApp({
       DRAFT: '작성 중', SUBMITTED: '승인 대기', REJECTED: '반려',
       APPROVED: '승인', COMPLETED: '공사 완료', CLAIMED: '청구 완료',
     };
+    const stepNames = ['작성', '승인 요청', '승인', '공사 완료', '청구'];
+    const stepMap = { DRAFT: 0, REJECTED: 0, SUBMITTED: 1, APPROVED: 2, COMPLETED: 3, CLAIMED: 4 };
+
     const roleLabel = computed(() => (user.value?.role === 'CONTRACTOR' ? '시공사' : '보험사 담당자'));
+    const formTotal = computed(() => form.items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0));
     const won = (n) => (n == null ? '-' : n.toLocaleString('ko-KR') + '원');
+    const stepIndex = (status) => stepMap[status] ?? 0;
+    const badgeClass = (status) => ({
+      SUBMITTED: 'submitted', REJECTED: 'rejected', APPROVED: 'approved', COMPLETED: 'completed', CLAIMED: 'claimed',
+    }[status] ?? '');
+
+    function hintText(e) {
+      if (user.value.role === 'CONTRACTOR') {
+        return {
+          DRAFT: '항목을 확인한 뒤 승인 요청을 보내세요. 요청 후에는 담당자가 검토합니다.',
+          SUBMITTED: '담당자의 승인을 기다리는 중입니다. 이 동안에는 수정할 수 없습니다.',
+          REJECTED: '반려 사유를 확인하고 견적을 수정한 뒤 다시 승인 요청을 보내세요.',
+          APPROVED: '승인된 견적입니다. 공사를 마치면 완료 보고를 하세요.',
+          COMPLETED: '승인액 이하 금액으로 공사대금을 청구할 수 있습니다. 청구는 한 번만 가능합니다.',
+          CLAIMED: '청구가 끝난 견적입니다.',
+        }[e.status];
+      }
+      return {
+        SUBMITTED: '시공사가 요청한 견적입니다. 승인하거나, 사유를 적어 반려하세요.',
+        DRAFT: '시공사가 작성 중인 견적입니다.',
+        REJECTED: '반려된 견적입니다. 시공사의 수정을 기다립니다.',
+        APPROVED: '승인되었습니다. 시공사의 공사 완료 보고를 기다립니다.',
+        COMPLETED: '공사가 완료되었습니다. 시공사의 청구를 기다립니다.',
+        CLAIMED: '청구까지 끝난 견적입니다.',
+      }[e.status];
+    }
+
+    function say(type, text) {
+      notice.type = type;
+      notice.text = text;
+      clearTimeout(say.timer);
+      say.timer = setTimeout(() => { notice.text = ''; }, 3500);
+    }
 
     async function api(path, method = 'GET', body) {
       const headers = {};
@@ -129,18 +233,25 @@ createApp({
       return data;
     }
 
-    async function run(task) {
-      error.value = '';
-      try { await task(); } catch (e) { error.value = e.message; }
+    async function run(task, okText) {
+      try {
+        await task();
+        if (okText) say('ok', okText);
+      } catch (e) {
+        say('error', e.message);
+      }
     }
+
+    function fill(mail, pw) { email.value = mail; password.value = pw; }
 
     async function login() {
       await run(async () => {
         const data = await api('/api/auth/login', 'POST', { email: email.value, password: password.value });
         token.value = data.accessToken;
         user.value = data.user;
+        password.value = '';
         await load();
-      });
+      }, '로그인되었습니다.');
     }
 
     function logout() {
@@ -150,7 +261,12 @@ createApp({
     }
 
     async function load() {
-      await run(async () => { estimates.value = await api('/api/estimates'); });
+      await run(async () => {
+        estimates.value = await api('/api/estimates');
+        for (const e of estimates.value) {
+          if (e.status === 'COMPLETED' && claimAmounts[e.id] == null) claimAmounts[e.id] = e.approvedAmount;
+        }
+      });
     }
 
     async function createEstimate() {
@@ -159,33 +275,35 @@ createApp({
         form.title = '';
         form.items = [{ name: '', amount: null }];
         await load();
-      });
+      }, '견적을 저장했습니다.');
     }
 
-    async function act(e, name) {
+    async function act(e, name, okText) {
       await run(async () => {
         await api(`/api/estimates/${e.id}/${name}`, 'POST');
         await load();
-      });
+      }, okText);
     }
 
     async function reject(e) {
       await run(async () => {
         await api(`/api/estimates/${e.id}/reject`, 'POST', { reason: reasons[e.id] ?? '' });
+        reasons[e.id] = '';
         await load();
-      });
+      }, '반려 처리했습니다.');
     }
 
     async function claim(e) {
       await run(async () => {
         await api(`/api/estimates/${e.id}/claim`, 'POST', { amount: claimAmounts[e.id] });
         await load();
-      });
+      }, '공사대금 청구가 완료되었습니다.');
     }
 
     return {
-      token, user, email, password, error, estimates, reasons, claimAmounts, form,
-      statusLabel, roleLabel, won, login, logout, load, createEstimate, act, reject, claim,
+      token, user, email, password, notice, estimates, reasons, claimAmounts, form,
+      statusLabel, stepNames, roleLabel, formTotal, won, stepIndex, badgeClass, hintText,
+      fill, login, logout, load, createEstimate, act, reject, claim,
     };
   },
 }).mount('#app');
