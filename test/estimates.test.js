@@ -181,6 +181,30 @@ test('중복 청구: 두 번째 청구는 409이고 청구 기록은 한 건이�
   }
 });
 
+test('처리 도중 오류: 청구 기록 저장이 실패하면 상태 변경과 이력도 되돌린다', async () => {
+  const t = await setup();
+  try {
+    const id = await submittedEstimate(t);
+    await t.call('POST', `/api/estimates/${id}/approve`, { as: ADJ });
+    await t.call('POST', `/api/estimates/${id}/complete`, { as: C1 });
+    // 청구 기록이 이미 있는 것처럼 만들어서, 상태를 CLAIMED로 바꾼 뒤 claims 저장 단계에서 실패하게 한다
+    t.db.prepare('INSERT INTO claims (estimate_id, amount) VALUES (?, ?)').run(id, 100000);
+
+    const res = await t.call('POST', `/api/estimates/${id}/claim`, { as: C1, body: { amount: 300000 } });
+    assert.equal(res.status, 500);
+
+    const after = await t.call('GET', `/api/estimates/${id}`, { as: C1 });
+    assert.equal(after.data.status, 'COMPLETED');
+    assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM claims').get().n, 1);
+    assert.equal(
+      t.db.prepare("SELECT COUNT(*) AS n FROM estimate_history WHERE action = 'CLAIM'").get().n,
+      0,
+    );
+  } finally {
+    await t.close();
+  }
+});
+
 test('소유권: 다른 시공사의 견적은 조회·수정할 수 없다 (403)', async () => {
   const t = await setup();
   try {

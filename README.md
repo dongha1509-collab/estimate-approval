@@ -5,6 +5,19 @@
 - 기술: Node.js 22.13 이상, Express 5, SQLite(`node:sqlite`), JWT 인증, Vue 3 (CDN)
 - 모든 데이터는 가상 데이터입니다.
 
+## JCloud 배포 정보
+
+- 접속 주소: http://s.jedutools.io:44218
+- 테스트 계정: 아래 "4. 시연 계정" 표 참고 (시공사 contractor1·contractor2, 보험사 담당자 adjuster, 비밀번호 모두 1234)
+- 기능 확인 순서:
+  1. `contractor1`로 로그인 → **새 견적**에서 공사명과 항목·금액 입력 후 저장 → **승인 요청**
+  2. `adjuster`로 로그인 → 해당 견적을 열어 **승인** (또는 사유를 적고 반려)
+  3. `contractor1`로 로그인 → **공사 완료 보고** → 승인액 이하 금액으로 **청구하기**
+  4. 승인액보다 큰 금액으로 청구하면 거절되는 것, 상세 화면의 변경 이력도 확인할 수 있습니다.
+- 서버 실행 방식: Ubuntu 24.04 인스턴스에서 pm2로 `src/server.js` 실행 (내부 3000번 포트 → 공인 포트 44218). `JWT_SECRET`은 서버에서 만든 값을 환경변수로만 넣었습니다.
+- 별도 관리자 화면은 없습니다.
+- 보고서: `docs/report.pdf`
+
 ## 1. 설치
 
 ```bash
@@ -26,14 +39,20 @@ npm install
 ## 3. 실행
 
 ```bash
+# macOS / Linux
 JWT_SECRET=your-secret-value npm start
+```
+
+```powershell
+# Windows PowerShell
+$env:JWT_SECRET="your-secret-value"; npm start
 ```
 
 브라우저에서 `http://127.0.0.1:3000`을 엽니다. DB 파일은 첫 실행 때 자동으로 만들어지고 테이블과 시연 계정이 준비됩니다.
 
 ## 4. 시연 계정
 
-| 역할 | 이메일 | 비밀번호 |
+| 역할 | 아이디 | 비밀번호 |
 |---|---|---|
 | 시공사 A | contractor1 | 1234 |
 | 시공사 B | contractor2 | 1234 |
@@ -45,7 +64,7 @@ JWT_SECRET=your-secret-value npm start
 npm test
 ```
 
-테스트는 메모리 DB에서 실행되며 실제 데이터 파일을 건드리지 않습니다.
+테스트는 메모리 DB에서 실행되며 실제 데이터 파일을 건드리지 않습니다. 정상 흐름, 권한 위반, 입력·상태 오류, 중복 요청, 처리 도중 오류(트랜잭션 되돌림)를 포함해 15개입니다.
 
 ## 6. 업무 규칙
 
